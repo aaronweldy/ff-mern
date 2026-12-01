@@ -40,6 +40,7 @@ const TeamPage = () => {
   } = useSingleTeam(id);
   const user = useAuthUser(["user"], auth);
   const [showImageModal, setShowImageModal] = useState(false);
+  const [editingLineupKey, setEditingLineupKey] = useState<string>();
   const {
     showSuperflexModal,
     setShowSuperflexModal,
@@ -81,6 +82,25 @@ const TeamPage = () => {
     console.log(week, league.lastScoredWeek, day);
     return week >= league.lastScoredWeek;
   }, [league, week]);
+
+  const isOwner = !!team && user.data?.uid === team.owner;
+  const lineupKey = `${id}/${week}`;
+  const weekInfo = team?.weekInfo[week];
+  const scoringLineup = weekInfo?.substitutions?.length
+    ? weekInfo.scoringLineup
+    : undefined;
+  const canEditLineup = isOwner && canEditRoster;
+  const viewingScoringLineup =
+    !!scoringLineup && !(canEditLineup && editingLineupKey === lineupKey);
+  const displayedLineup = viewingScoringLineup ? scoringLineup : lineup;
+  const canEditDisplayedLineup = canEditLineup && !viewingScoringLineup;
+  const starterSettings = viewingScoringLineup || weekInfo?.isSuperflex
+    ? (Object.fromEntries(
+        Object.entries(displayedLineup)
+          .filter(([slot]) => slot !== "bench")
+          .map(([slot, players]) => [slot, players.length])
+      ) as LineupSettings)
+    : league?.lineupSettings;
 
   const handleInfoSubmission = (imageUrl: string, teamName?: string) => {
     if (!team) {
@@ -211,13 +231,28 @@ const TeamPage = () => {
               <EditWeek
                 week={week}
                 maxWeeks={(league && league.numWeeks) || 18}
-                onChange={(e) => setWeek(parseInt(e.target.value))}
+                onChange={(e) => {
+                  setEditingLineupKey(undefined);
+                  setWeek(parseInt(e.target.value));
+                }}
               />
             </Col>
-            {user.data?.uid === team.owner ? (
+            {isOwner ? (
               <Col xs={12} md className="mb-3 mt-md-3">
                 <div className="page-actions team-actions">
-                  {numSuperflexUsed < league.numSuperflex && canEditRoster && (
+                  {canEditLineup && scoringLineup && (
+                    <Button
+                      variant="outline-primary"
+                      onClick={() => setEditingLineupKey(
+                        viewingScoringLineup ? lineupKey : undefined
+                      )}
+                    >
+                      {viewingScoringLineup
+                        ? "Edit submitted lineup"
+                        : "View scoring lineup"}
+                    </Button>
+                  )}
+                  {numSuperflexUsed < league.numSuperflex && canEditDisplayedLineup && (
                     <Button onClick={() => setShowSuperflexModal(true)}>
                       Use Superflex Lineup
                     </Button>
@@ -225,7 +260,7 @@ const TeamPage = () => {
                   <Button onClick={() => setShowImageModal(true)}>
                     Change/Set Team Info
                   </Button>
-                  {canEditRoster && (
+                  {canEditDisplayedLineup && (
                     <QuicksetDropdown
                       week={week}
                       mutationFn={setHighestProjectedLineupMutation}
@@ -245,9 +280,10 @@ const TeamPage = () => {
           </Row>
           <Row>
             <TeamTable
-              isOwner={user.data?.uid === team.owner && canEditRoster}
-              players={lineup}
-              positionsInTable={league.lineupSettings}
+              isOwner={canEditDisplayedLineup}
+              players={displayedLineup}
+              positionsInTable={starterSettings ?? league.lineupSettings}
+              substitutions={viewingScoringLineup ? weekInfo?.substitutions : undefined}
               nflSchedule={nflScheduleQuery?.data}
               nflDefenseStats={defenseStatsQuery?.data?.data}
               nflDefenseMetadata={defenseStatsQuery?.data?.metadata}
@@ -264,8 +300,8 @@ const TeamPage = () => {
           </Row>
           <Row>
             <TeamTable
-              isOwner={user.data?.uid === team.owner && canEditRoster}
-              players={lineup}
+              isOwner={canEditDisplayedLineup}
+              players={displayedLineup}
               positionsInTable={{ bench: 1 } as LineupSettings}
               nflSchedule={nflScheduleQuery?.data}
               nflDefenseStats={defenseStatsQuery?.data?.data}

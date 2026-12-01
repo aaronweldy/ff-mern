@@ -1,6 +1,6 @@
 import { DefenseStatsMetadata } from "../../../hooks/query/useNflDefenseStats";
 import React from "react";
-import { Table } from "react-bootstrap";
+import { Badge, Table } from "react-bootstrap";
 import {
   AbbreviationToFullTeam,
   FinalizedLineup,
@@ -13,6 +13,7 @@ import {
   lineupSorter,
   NFLSchedule,
   TeamSchedule,
+  TeamWeekInfo,
   SinglePosition,
   StoredPlayerInformation,
 } from "@ff-mern/ff-types";
@@ -27,6 +28,7 @@ type TableType = "starters" | "bench" | "backup";
 type TeamTableProps = {
   players: FinalizedLineup;
   positionsInTable: LineupSettings;
+  substitutions?: TeamWeekInfo["substitutions"];
   nflSchedule?: NFLSchedule;
   nflDefenseStats?: TeamFantasyPositionPerformance;
   nflDefenseMetadata?: DefenseStatsMetadata;
@@ -75,6 +77,7 @@ const hasPlayerAlreadyPlayed = (gameTime: string | undefined): boolean => {
 export const TeamTable = ({
   players,
   positionsInTable,
+  substitutions,
   nflSchedule,
   nflDefenseStats,
   nflDefenseMetadata,
@@ -146,7 +149,7 @@ export const TeamTable = ({
             if (positionsInTable[pos] === 0) {
               return acc;
             }
-            const newRows = players[pos];
+            const newRows = players[pos] ?? [];
             acc = acc.concat(
               newRows.map((player, i) => {
                 let opponentTeam: TeamSchedule | undefined = undefined;
@@ -158,6 +161,11 @@ export const TeamTable = ({
                   opponentTeam =
                     nflSchedule[AbbreviationToFullTeam[player.team]];
                 }
+                const substitution = substitutions?.find(
+                  ({ slot, backup }) => slot === pos && backup === player.fullName
+                );
+                const playerPlayed =
+                  !isAdmin && hasPlayerAlreadyPlayed(opponentTeam?.[week]?.gameTime);
                 return (
                   <tr
                     role="row"
@@ -168,14 +176,7 @@ export const TeamTable = ({
                       i.toString()
                     }
                     className={
-                      !isAdmin &&
-                      hasPlayerAlreadyPlayed(
-                        opponentTeam &&
-                          opponentTeam[week] &&
-                          opponentTeam[week].gameTime
-                      )
-                        ? "player-played"
-                        : ""
+                      substitution ? "roster-substitution" : playerPlayed ? "player-played" : undefined
                     }
                   >
                     {isOwner ? (
@@ -190,12 +191,7 @@ export const TeamTable = ({
                             name === "starters",
                             players
                           )}
-                          disabled={
-                            !isAdmin &&
-                            hasPlayerAlreadyPlayed(
-                              opponentTeam?.[week]?.gameTime
-                            )
-                          }
+                          disabled={playerPlayed}
                           handlePlayerChange={handlePlayerChange}
                           handleBenchPlayer={handleBenchPlayer}
                           teamId={teamId}
@@ -223,6 +219,14 @@ export const TeamTable = ({
                           {player.fullName}
                         </span>
                       </div>
+                      {substitution && (
+                        <div className="d-flex flex-wrap align-items-center mt-1 text-left">
+                          <Badge variant="info" className="mr-2">
+                            Subbed in
+                          </Badge>
+                          <small>Replaced {substitution.starter}</small>
+                        </div>
+                      )}
                     </td>
                     <td
                       role="cell"
@@ -283,12 +287,7 @@ export const TeamTable = ({
                             true,
                             players
                           )}
-                          disabled={
-                            !isAdmin &&
-                            hasPlayerAlreadyPlayed(
-                              opponentTeam?.[week]?.gameTime
-                            )
-                          }
+                          disabled={playerPlayed}
                           handlePlayerChange={handlePlayerChange}
                           teamId={teamId}
                           actionType="backup"
