@@ -346,6 +346,11 @@
   background-color: #f0f0f0;
 }
 
+.roster-table.table tbody tr.roster-substitution {
+  background-color: #e8f6f8;
+  box-shadow: inset 3px 0 #117a8b;
+}
+
 .roster-player,
 .roster-backup {
   overflow-wrap: anywhere;
