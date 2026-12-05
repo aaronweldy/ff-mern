@@ -8,6 +8,7 @@ import { db } from "../config/firebase-config.js";
 import { fetchPlayers } from "../utils/fetchRoutes.js";
 import { NFLSchedule, RosteredPlayer } from "@ff-mern/ff-types";
 import { requireAuth } from "../middleware/auth.js";
+import { timeRequestPhase } from "../middleware/requestTiming.js";
 
 const router = Router();
 
@@ -93,7 +94,9 @@ router.get("/nflDefenseStats/", async (req, res) => {
     }
     let settings = defaultScoringSettings.Standard;
     if (typeof leagueId === "string") {
-      const league = await db.collection("leagues").doc(leagueId).get();
+      const league = await timeRequestPhase(res, "firestore", () =>
+        db.collection("leagues").doc(leagueId).get()
+      );
       if (!league.exists) {
         res.status(404).send({ error: "League not found" });
         return;
@@ -105,13 +108,13 @@ router.get("/nflDefenseStats/", async (req, res) => {
     // FantasyPros rankings or rankings calculated with different rules.
     const key = createHash("sha256").update(JSON.stringify(settings)).digest("hex");
     const reference = db.collection("nflverseDefenseRankings").doc(`v1-${key}`);
-    const cached = (await reference.get()).data();
+    const cached = (await timeRequestPhase(res, "firestore", () => reference.get())).data();
     if (cached && Date.now() - Date.parse(cached.metadata.fetchedAt) < 5 * 60 * 1000) {
       res.status(200).send(cached);
       return;
     }
     try {
-      const source = await loadDefenseStatsSource();
+      const source = await timeRequestPhase(res, "nflverse", loadDefenseStatsSource);
       const ranked = rankDefenseSample(source.sample, settings);
       if (cached?.metadata?.season === source.sample.season &&
           Object.entries(cached.metadata.gamesPlayed as Record<string, number>).some(
@@ -120,7 +123,7 @@ router.get("/nflDefenseStats/", async (req, res) => {
         throw new Error("nflverse refresh lost previously included games");
       }
       const result = { ...ranked, metadata: { ...ranked.metadata, fetchedAt: source.fetchedAt, stale: false } };
-      await reference.set(result);
+      await timeRequestPhase(res, "firestore", () => reference.set(result));
       res.status(200).send(result);
     } catch (error) {
       console.error("Failed to refresh nflverse defense rankings:", error);

@@ -23,6 +23,7 @@ import {
 } from "@ff-mern/ff-types";
 import { initSocket } from "./socket/draft/index.js";
 import { isScoringServiceRequest, requireAuth } from "./middleware/auth.js";
+import { logRequestTiming } from "./middleware/requestTiming.js";
 
 const app = express();
 const server = createServer(app);
@@ -69,6 +70,7 @@ initSocket(io);
 // env variables
 const PORT = process.env.PORT || 3001;
 
+app.use(logRequestTiming);
 app.use(helmet());
 app.use(cors(corsOptions));
 
@@ -118,12 +120,14 @@ app.get("/", (_, res) => {
   res.json({ message: "API working with hot reload!" });
 });
 
-app.use("/api/v1/user/", user);
-app.use("/api/v1/league/", league);
-app.use("/api/v1/team/", team);
-app.use("/api/v1/nflData/", nflData);
-app.use("/api/v1/trade/", trade);
-app.use("/api/v1/draft", draft);
+const apiRouters = { user, league, team, nflData, trade, draft };
+for (const [name, router] of Object.entries(apiRouters)) {
+  const mount = `/api/v1/${name}`;
+  app.use(mount, (_req, res, next) => {
+    res.locals.routeMount = mount;
+    next();
+  }, router);
+}
 
 // Global error handler: a single bad request must never kill the process
 // (Express 4 does not catch async throws on its own).
