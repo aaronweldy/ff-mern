@@ -17,3 +17,16 @@ Personal project to create a season-long, total-score-based fantasy football pla
 - **Server**
   - Set up a firebase project & create a firebase config file
   - **firebase serve**
+
+## API latency on Render
+
+After deployment, search the service's **Logs** for `http_request` to find the server duration and status for each request. Routes use Express templates, such as `/api/v1/league/:id`. Requests completed by middleware before route matching, including CORS preflights, appear under `/api/v1/*` with their HTTP method.
+
+To summarize the latest log sample by endpoint, run this from the repo root with the Render service ID:
+
+```sh
+render logs --resources srv-YOUR-SERVICE-ID --type app --text http_request --limit 1000 --output text \
+  | node backend/scripts/summarize-latency.mjs
+```
+
+The report shows completed request counts, p50, p95, and how many took at least 1.5 seconds within the log sample. Defense-stats requests also log time spent in Firestore and, on refresh, loading the NFLverse source. The `Server-Timing` response header exposes both durations in browser DevTools.
