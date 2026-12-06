@@ -23,6 +23,10 @@ export const useNflDefenseStats = (leagueId?: string, settings?: ScoringSetting[
     () => apiGet<NflDefenseStatsResponse>(
       `/api/v1/nflData/nflDefenseStats/${leagueId ? `?leagueId=${encodeURIComponent(leagueId)}` : ""}`
     ),
-    { enabled: !leagueId || !!settings, staleTime: 60_000, refetchInterval: 5 * 60_000 }
+    {
+      enabled: !leagueId || !!settings,
+      staleTime: 60_000,
+      refetchInterval: (data) => (data?.metadata?.stale ? 15_000 : 5 * 60_000),
+    }
   );
 };

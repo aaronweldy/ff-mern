@@ -28,6 +28,7 @@ import {
   requireAuth,
   requireAuthOrScoringService,
 } from "../middleware/auth.js";
+import { timeRequestPhase } from "../middleware/requestTiming.js";
 const router = Router();
 
 type LeagueScoringDefault = "Standard" | "PPR";
@@ -140,7 +141,9 @@ router.get("/:id/", async (req, res) => {
 router.get("/:id/teams/", async (req, res) => {
   const leagueId = req.params["id"];
   try {
-    const teams = await getTeamsInLeague(leagueId);
+    const teams = await timeRequestPhase(res, "firestore-teams", () =>
+      getTeamsInLeague(leagueId)
+    );
     res.status(200).json({ teams });
   } catch (e) {
     console.log(e);
@@ -483,9 +486,13 @@ router.post(
 router.post("/:leagueId/playerScores/", requireAuth, async (req, res) => {
   const { leagueId } = req.params;
   const { players, week }: { players: string[]; week: number } = req.body;
-  const teams = await getTeamsInLeague(leagueId);
+  const teams = await timeRequestPhase(res, "firestore-teams", () =>
+    getTeamsInLeague(leagueId)
+  );
   const league = (
-    await db.collection("leagues").doc(leagueId).get()
+    await timeRequestPhase(res, "firestore-league", () =>
+      db.collection("leagues").doc(leagueId).get()
+    )
   ).data() as League;
   if (!league) {
     res.status(404).send("League not found");
@@ -499,10 +506,9 @@ router.post("/:leagueId/playerScores/", requireAuth, async (req, res) => {
   }
   const yearWeek = getCurrentSeason() + week.toString();
   const data = (
-    await db
-      .collection("leagueScoringData")
-      .doc(yearWeek + leagueId)
-      .get()
+    await timeRequestPhase(res, "firestore-player-scores", () =>
+      db.collection("leagueScoringData").doc(yearWeek + leagueId).get()
+    )
   ).data() as { playerData: PlayerScoreData };
 
   if (!data) {

@@ -29,4 +29,4 @@ render logs --resources srv-YOUR-SERVICE-ID --type app --text http_request --lim
   | node backend/scripts/summarize-latency.mjs
 ```
 
-The report shows completed request counts, p50, p95, and how many took at least 1.5 seconds within the log sample. Defense-stats requests also log time spent in Firestore and, on refresh, loading the NFLverse source. The `Server-Timing` response header exposes both durations in browser DevTools.
+The report shows completed request counts, p50, p95, and how many took at least 1.5 seconds within the log sample. It also shows timings for the Firestore reads in league teams and player scores, and for Firestore and any blocking NFLverse load in defense stats. Browser DevTools shows these timings in the `Server-Timing` response header.
