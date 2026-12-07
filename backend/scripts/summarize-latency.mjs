@@ -41,6 +41,9 @@ const results = [...requestsByEndpoint].map(([endpoint, requests]) => {
     ">= 1500 ms": durations.filter((ms) => ms >= 1500).length,
     "Firestore p95 ms": phaseP95("firestoreMs"),
     "NFLverse p95 ms": phaseP95("nflverseMs"),
+    "Teams query p95 ms": phaseP95("firestoreTeamsMs"),
+    "League read p95 ms": phaseP95("firestoreLeagueMs"),
+    "Player scores read p95 ms": phaseP95("firestorePlayerScoresMs"),
   };
 });
 

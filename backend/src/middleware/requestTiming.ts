@@ -1,7 +1,12 @@
 import { performance } from "node:perf_hooks";
 import type { RequestHandler, Response } from "express";
 
-type RequestPhase = "firestore" | "nflverse";
+type RequestPhase =
+  | "firestore"
+  | "nflverse"
+  | "firestore-teams"
+  | "firestore-league"
+  | "firestore-player-scores";
 
 export async function timeRequestPhase<T>(
   res: Response,
@@ -48,6 +53,9 @@ export const logRequestTiming: RequestHandler = (req, res, next) => {
       durationMs: Number((performance.now() - startedAt).toFixed(1)),
       firestoreMs: res.locals.requestPhases?.firestore,
       nflverseMs: res.locals.requestPhases?.nflverse,
+      firestoreTeamsMs: res.locals.requestPhases?.["firestore-teams"],
+      firestoreLeagueMs: res.locals.requestPhases?.["firestore-league"],
+      firestorePlayerScoresMs: res.locals.requestPhases?.["firestore-player-scores"],
       renderRequestId: renderRequestId && /^[A-Za-z0-9_-]{1,80}$/.test(renderRequestId)
         ? renderRequestId
         : undefined,
