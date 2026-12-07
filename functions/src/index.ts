@@ -82,19 +82,21 @@ export const getServerUrl = (): string | null => {
  * @param {RequestInit} init Fetch options.
  * @param {number} retries Max attempts.
  * @param {number} backoffMs Initial backoff delay.
+ * @param {number} stopOnStatus Status to return immediately for caller handling.
  * @return {Promise<Response>} Fetch response.
  */
 export const fetchWithRetry = async (
   url: string,
   init: RequestInit = {},
   retries: number = MAX_RETRIES,
-  backoffMs: number = INITIAL_BACKOFF_MS
+  backoffMs: number = INITIAL_BACKOFF_MS,
+  stopOnStatus?: number
 ): Promise<Response> => {
   let lastError: unknown;
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       const response = await fetch(url, init);
-      if (!response.ok) {
+      if (!response.ok && response.status !== stopOnStatus) {
         throw new Error(`HTTP ${response.status} ${response.statusText}`);
       }
       return response;
@@ -615,8 +617,18 @@ export const runScoresForAllLeagues = onSchedule(
             body: JSON.stringify(body),
           },
           MAX_RETRIES,
-          INITIAL_BACKOFF_MS
+          INITIAL_BACKOFF_MS,
+          400
         );
+        if (response.status === 400) {
+          const responseText = await response.text().catch(() => "");
+          const reason = responseText.trim().replace(/\s+/g, " ").slice(0, 300);
+          console.warn(
+            `runScores rejected league ${leagueId}, week ${latestWeek}: HTTP 400`,
+            reason || response.statusText
+          );
+          return;
+        }
         console.log(`runScores succeeded for league ${leagueId}: ${response.status}`);
       } catch (err) {
         // Backend downtime or persistent failure: log and continue.

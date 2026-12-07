@@ -52,3 +52,6 @@ jobs:
 
       - name: Build functions
         run: pnpm --filter functions build
+
+      - name: Scoring scheduler regression test
+        run: pnpm --filter functions test:scoring-scheduler
