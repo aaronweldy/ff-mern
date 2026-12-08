@@ -30,3 +30,5 @@ render logs --resources srv-YOUR-SERVICE-ID --type app --text http_request --lim
 ```
 
 The report shows completed request counts, p50, p95, and how many took at least 1.5 seconds within the log sample. It also shows timings for the Firestore reads in league teams and player scores, and for Firestore and any blocking NFLverse load in defense stats. Browser DevTools shows these timings in the `Server-Timing` response header.
+
+The teams timings report the Firestore query separately from snapshot decoding. Team document count and uncompressed response JSON size help interpret slow reads. The JSON size describes the body the server generated, including for requests that return HTTP 304.

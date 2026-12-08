@@ -1,5 +1,5 @@
 import { DefenseStatsMetadata } from "../../../hooks/query/useNflDefenseStats";
-import React from "react";
+import React, { useMemo } from "react";
 import { Badge, Table } from "react-bootstrap";
 import {
   AbbreviationToFullTeam,
@@ -16,6 +16,7 @@ import {
   TeamWeekInfo,
   SinglePosition,
   StoredPlayerInformation,
+  withPlayerScoreAliases,
 } from "@ff-mern/ff-types";
 import { InlineTeamTile } from "../InlineTeamTile";
 import { usePlayerScores } from "../../../hooks/query/usePlayerScores";
@@ -99,7 +100,15 @@ export const TeamTable = ({
     .sort(lineupSorter);
   const { data: playerScores } = usePlayerScores(
     leagueId || "",
-    parseInt(week)
+    parseInt(week),
+    showScores
+  );
+  const scoresByPlayer = useMemo(
+    () =>
+      showScores && playerScores
+        ? withPlayerScoreAliases(playerScores.players, Object.values(players).flat())
+        : undefined,
+    [showScores, playerScores, players]
   );
   return (
     <div className="team-table-wrapper">
@@ -255,7 +264,7 @@ export const TeamTable = ({
                         className="centered-td align-middle roster-points"
                         data-label="Points"
                       >
-                        {playerScores?.players[
+                        {scoresByPlayer?.[
                           player.sanitizedName
                         ]?.scoring?.totalPoints?.toFixed(1) || "0.00"}
                       </td>
@@ -268,7 +277,7 @@ export const TeamTable = ({
                       >
                         {getStatBreakdown(
                           player.position as SinglePosition,
-                          playerScores?.players[
+                          scoresByPlayer?.[
                             player.sanitizedName
                           ] as StoredPlayerInformation
                         )}

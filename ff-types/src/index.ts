@@ -10,3 +10,4 @@ export * from "./Socket";
 export * from "./Draft";
 export * from "./Chat";
 export * from "./ESPN";
+export * from "./Scoring/scoreAliases";

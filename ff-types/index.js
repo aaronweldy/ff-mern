@@ -449,4 +449,60 @@ const createDraftStateForLeague = (lineupSettings, leagueId, teams, availablePla
     };
 };
 
-export { AbbreviationToFullTeam, FinalizedPlayer, FullTeamToAbbreviation, League, ProjectedPlayer, RosteredPlayer, ScoringError, Team, buildTrade, convertedScoringTypes, createDraftStateForLeague, createEmptyPlayer, emptyDefaultPositions, getCurrentPickInfo, getCurrentSeason, getEmptyLineupFromSettings, getNumPlayersFromLineupSettings, lineupOrder, lineupSorter, lineupToIterable, mapTeamsToIds, playerTeamIsNflAbbreviation, positionTypes, sanitizeNflScheduleTeamName, sanitizePlayerName, scoringTypes, setPlayerName, singlePositionTypes };
+const playerNameAliases = {
+    "drew ogletree": "andrew ogletree",
+    "joshua palmer": "josh palmer",
+    "hollywood brown": "marquise brown",
+    "tre' harris": "tre harris",
+};
+const canonicalizePlayerName = (name) => {
+    const withoutSuffix = name.replace(/\s+(?:jr|sr|ii|iii|iv|v)$/i, "").trim();
+    return playerNameAliases[withoutSuffix] || withoutSuffix;
+};
+const scoringName = (name) => canonicalizePlayerName(sanitizePlayerName(name).trim().replace(/\s+/g, " "));
+const scoringTeam = (team) => ({ WAS: "WSH", JAX: "JAC", LA: "LAR" }[team] || team);
+/** Keep stored roster keys intact while exposing uniquely matched source scores. */
+const withPlayerScoreAliases = (data, players) => {
+    const result = Object.assign({}, data);
+    const candidates = new Map();
+    for (const [name, score] of Object.entries(data)) {
+        const key = `${score.position}:${scoringName(name)}`;
+        const matches = candidates.get(key) || new Map();
+        // Previously saved aliases share the same source name; count them once.
+        const source = `${score.team}:${score.statistics.Player || name}`;
+        const existing = matches.get(source);
+        if (existing && JSON.stringify(existing) !== JSON.stringify(score)) {
+            // Conflicting saved aliases must not choose an arbitrary score.
+            matches.set(`${source}:${name}`, score);
+            candidates.set(key, matches);
+            continue;
+        }
+        matches.set(source, score);
+        candidates.set(key, matches);
+    }
+    for (const player of players) {
+        if (!player.sanitizedName || result[player.sanitizedName])
+            continue;
+        const matches = candidates.get(`${player.position}:${scoringName(player.sanitizedName)}`);
+        if ((matches === null || matches === void 0 ? void 0 : matches.size) !== 1)
+            continue;
+        const score = [...matches.values()][0];
+        if (scoringTeam(score.team) !== scoringTeam(player.team))
+            continue;
+        result[player.sanitizedName] = score;
+    }
+    return result;
+};
+const withRosterScoreAliases = (data, teams, week) => {
+    const players = teams.flatMap((team) => {
+        const info = team.weekInfo[week];
+        return [
+            ...(team.rosteredPlayers || []),
+            ...Object.values((info === null || info === void 0 ? void 0 : info.finalizedLineup) || {}).flat(),
+            ...Object.values((info === null || info === void 0 ? void 0 : info.scoringLineup) || {}).flat(),
+        ];
+    });
+    return withPlayerScoreAliases(data, players);
+};
+
+export { AbbreviationToFullTeam, FinalizedPlayer, FullTeamToAbbreviation, League, ProjectedPlayer, RosteredPlayer, ScoringError, Team, buildTrade, canonicalizePlayerName, convertedScoringTypes, createDraftStateForLeague, createEmptyPlayer, emptyDefaultPositions, getCurrentPickInfo, getCurrentSeason, getEmptyLineupFromSettings, getNumPlayersFromLineupSettings, lineupOrder, lineupSorter, lineupToIterable, mapTeamsToIds, playerTeamIsNflAbbreviation, positionTypes, sanitizeNflScheduleTeamName, sanitizePlayerName, scoringName, scoringTeam, scoringTypes, setPlayerName, singlePositionTypes, withPlayerScoreAliases, withRosterScoreAliases };

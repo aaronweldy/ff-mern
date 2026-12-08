@@ -1,3 +1,4 @@
+import { performance } from "node:perf_hooks";
 import {
   DatabasePlayer,
   League,
@@ -154,16 +155,27 @@ export const scoreAllPlayers = async (
   return data;
 };
 
-export const getTeamsInLeague = async (id: string) => {
-  return await db
-    .collection("teams")
-    .where("league", "==", id)
-    .get()
-    .then((teamSnapshot) => {
-      const teams: Team[] = [];
-      teamSnapshot.forEach((teamData) => {
-        teams.push(teamData.data() as Team);
-      });
-      return teams;
-    });
+type TeamsReadTiming = {
+  queryMs: number;
+  decodeMs: number;
+  documents: number;
+};
+
+export const getTeamsInLeague = async (
+  id: string,
+  recordTiming?: (timing: TeamsReadTiming) => void
+) => {
+  const startedAt = performance.now();
+  const snapshot = await db.collection("teams").where("league", "==", id).get();
+  const receivedAt = performance.now();
+  const teams: Team[] = [];
+  snapshot.forEach((document) => {
+    teams.push(document.data() as Team);
+  });
+  recordTiming?.({
+    queryMs: Number((receivedAt - startedAt).toFixed(1)),
+    decodeMs: Number((performance.now() - receivedAt).toFixed(1)),
+    documents: teams.length,
+  });
+  return teams;
 };

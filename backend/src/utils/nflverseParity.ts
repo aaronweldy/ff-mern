@@ -1,4 +1,5 @@
 import {
+  canonicalizePlayerName,
   convertedScoringTypes,
   DatabasePlayer,
   ScoringSetting,
@@ -57,17 +58,7 @@ const valuesMatch = (legacy: string, nflverse: string): boolean => {
 const isSinglePosition = (value: string): value is SinglePosition =>
   value === "QB" || value === "RB" || value === "WR" || value === "TE" || value === "K";
 
-const playerNameAliases: Record<string, string> = {
-  "drew ogletree": "andrew ogletree",
-  "joshua palmer": "josh palmer",
-  "hollywood brown": "marquise brown",
-  "tre' harris": "tre harris",
-};
-
-export const canonicalizePlayerName = (name: string): string => {
-  const withoutSuffix = name.replace(/\s+(?:jr|sr|ii|iii|iv|v)$/i, "").trim();
-  return playerNameAliases[withoutSuffix] || withoutSuffix;
-};
+export { canonicalizePlayerName } from "@ff-mern/ff-types";
 
 const fieldsForPosition = (position: SinglePosition): StatKey[] => [
   ...commonParityFields,
