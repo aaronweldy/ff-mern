@@ -4,6 +4,7 @@
     "lint": "eslint --ext .js,.ts .",
     "prebuild": "node scripts/sync-ff-types.mjs",
     "build": "tsc",
+    "test:scoring-scheduler": "node --test tests/scoringScheduler.test.mjs",
     "serve": "pnpm build && pnpm exec firebase emulators:start --only functions",
     "shell": "pnpm build && pnpm exec firebase functions:shell",
     "start": "pnpm shell",

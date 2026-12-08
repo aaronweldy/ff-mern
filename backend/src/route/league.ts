@@ -483,58 +483,61 @@ router.post(
   }
 );
 
-router.post("/:leagueId/playerScores/", requireAuth, async (req, res) => {
-  const { leagueId } = req.params;
-  const { players, week }: { players: string[]; week: number } = req.body;
-  const teams = await timeRequestPhase(res, "firestore-teams", () =>
-    getTeamsInLeague(leagueId)
-  );
-  const league = (
-    await timeRequestPhase(res, "firestore-league", () =>
-      db.collection("leagues").doc(leagueId).get()
-    )
-  ).data() as League;
-  if (!league) {
-    res.status(404).send("League not found");
-    return;
-  }
+router.post("/:leagueId/playerScores/", requireAuth, async (req, res, next) => {
+  try {
+    const { leagueId } = req.params;
+    const { players, week }: { players: string[]; week: number } = req.body;
+    const [teams, leagueDoc] = await Promise.all([
+      timeRequestPhase(res, "firestore-teams", () => getTeamsInLeague(leagueId)),
+      timeRequestPhase(res, "firestore-league", () =>
+        db.collection("leagues").doc(leagueId).get()
+      ),
+    ]);
+    const league = leagueDoc.data() as League;
+    if (!league) {
+      res.status(404).send("League not found");
+      return;
+    }
 
-  if (week > league.lastScoredWeek) {
-    const resp: PlayerScoresResponse = { teams, league, players: {} };
-    res.status(200).send(resp);
-    return;
-  }
-  const yearWeek = getCurrentSeason() + week.toString();
-  const data = (
-    await timeRequestPhase(res, "firestore-player-scores", () =>
-      db.collection("leagueScoringData").doc(yearWeek + leagueId).get()
-    )
-  ).data() as { playerData: PlayerScoreData };
+    if (week > league.lastScoredWeek) {
+      const resp: PlayerScoresResponse = { teams, league, players: {} };
+      res.status(200).send(resp);
+      return;
+    }
+    const yearWeek = getCurrentSeason() + week.toString();
+    const data = (
+      await timeRequestPhase(res, "firestore-player-scores", () =>
+        db.collection("leagueScoringData").doc(yearWeek + leagueId).get()
+      )
+    ).data() as { playerData: PlayerScoreData };
 
-  if (!data) {
-    const resp: PlayerScoresResponse = { teams, league, players: {} };
-    res.status(200).send(resp);
-    return;
-  }
+    if (!data) {
+      const resp: PlayerScoresResponse = { teams, league, players: {} };
+      res.status(200).send(resp);
+      return;
+    }
 
-  data.playerData = withRosterScoreAliases(data.playerData, teams, week);
+    data.playerData = withRosterScoreAliases(data.playerData, teams, week);
 
-  if (!players) {
+    if (!players) {
+      const resp: PlayerScoresResponse = {
+        teams,
+        league,
+        players: data.playerData,
+      };
+      res.status(200).send(resp);
+      return;
+    }
+
     const resp: PlayerScoresResponse = {
       teams,
       league,
       players: data.playerData,
     };
     res.status(200).send(resp);
-    return;
+  } catch (error) {
+    next(error);
   }
-
-  const resp: PlayerScoresResponse = {
-    teams,
-    league,
-    players: data.playerData,
-  };
-  res.status(200).send(resp);
 });
 
 router.get("/:id/cumulativePlayerScores/years/", async (req, res) => {
