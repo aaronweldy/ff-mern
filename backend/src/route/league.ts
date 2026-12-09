@@ -1,6 +1,7 @@
 /* eslint-disable no-mixed-spaces-and-tabs */
 import { defaultScoringSettings } from "../constants/league.js";
 import { Router } from "express";
+import type { Response } from "express";
 import { v4 } from "uuid";
 import admin, { db } from "../config/firebase-config.js";
 import {
@@ -138,13 +139,20 @@ router.get("/:id/", async (req, res) => {
   }
 });
 
+const getTimedLeagueTeams = (res: Response, leagueId: string) =>
+  timeRequestPhase(res, "firestore-teams", () =>
+    getTeamsInLeague(leagueId, (timing) => {
+      res.locals.teamsRead = timing;
+    })
+  );
+
 router.get("/:id/teams/", async (req, res) => {
   const leagueId = req.params["id"];
   try {
-    const teams = await timeRequestPhase(res, "firestore-teams", () =>
-      getTeamsInLeague(leagueId)
-    );
-    res.status(200).json({ teams });
+    const teams = await getTimedLeagueTeams(res, leagueId);
+    const json = JSON.stringify({ teams });
+    res.locals.teamsResponseBytes = Buffer.byteLength(json, "utf8");
+    res.status(200).type("json").send(json);
   } catch (e) {
     console.log(e);
     res.status(500).send();
@@ -486,55 +494,39 @@ router.post(
 router.post("/:leagueId/playerScores/", requireAuth, async (req, res, next) => {
   try {
     const { leagueId } = req.params;
-    const { players, week }: { players: string[]; week: number } = req.body;
+    const { week, scoresOnly }: { week: number; scoresOnly?: boolean } = req.body;
     const [teams, leagueDoc] = await Promise.all([
-      timeRequestPhase(res, "firestore-teams", () => getTeamsInLeague(leagueId)),
+      scoresOnly === true ? undefined : getTimedLeagueTeams(res, leagueId),
       timeRequestPhase(res, "firestore-league", () =>
         db.collection("leagues").doc(leagueId).get()
       ),
     ]);
-    const league = leagueDoc.data() as League;
+    const league = leagueDoc.data() as League | undefined;
     if (!league) {
       res.status(404).send("League not found");
       return;
     }
 
-    if (week > league.lastScoredWeek) {
-      const resp: PlayerScoresResponse = { teams, league, players: {} };
-      res.status(200).send(resp);
-      return;
-    }
-    const yearWeek = getCurrentSeason() + week.toString();
-    const data = (
-      await timeRequestPhase(res, "firestore-player-scores", () =>
-        db.collection("leagueScoringData").doc(yearWeek + leagueId).get()
-      )
-    ).data() as { playerData: PlayerScoreData };
-
-    if (!data) {
-      const resp: PlayerScoresResponse = { teams, league, players: {} };
-      res.status(200).send(resp);
-      return;
-    }
-
-    data.playerData = withRosterScoreAliases(data.playerData, teams, week);
-
-    if (!players) {
-      const resp: PlayerScoresResponse = {
-        teams,
-        league,
-        players: data.playerData,
-      };
-      res.status(200).send(resp);
-      return;
-    }
-
-    const resp: PlayerScoresResponse = {
-      teams,
-      league,
-      players: data.playerData,
+    const respond = (players: PlayerScoreData) => {
+      const response: PlayerScoresResponse | Pick<PlayerScoresResponse, "players"> =
+        teams ? { teams, league, players } : { players };
+      res.status(200).send(response);
     };
-    res.status(200).send(resp);
+    if (week > league.lastScoredWeek) {
+      respond({});
+      return;
+    }
+
+    const yearWeek = getCurrentSeason() + week.toString();
+    const snapshot = await timeRequestPhase(res, "firestore-player-scores", () =>
+      db.collection("leagueScoringData").doc(yearWeek + leagueId).get()
+    );
+    const stored = snapshot.data() as { playerData: PlayerScoreData } | undefined;
+    if (!stored) {
+      respond({});
+      return;
+    }
+    respond(teams ? withRosterScoreAliases(stored.playerData, teams, week) : stored.playerData);
   } catch (error) {
     next(error);
   }

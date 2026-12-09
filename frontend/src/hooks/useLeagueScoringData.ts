@@ -1,3 +1,4 @@
+import { withRosterScoreAliases } from "@ff-mern/ff-types";
 import { useEffect, useMemo, useState } from "react";
 import { useLeague } from "./query/useLeague";
 import { useNflDefenseStats } from "./query/useNflDefenseStats";
@@ -9,10 +10,11 @@ export const useLeagueScoringData = (id: string) => {
   const { league, isLoading: leagueLoading } = useLeague(id);
   const { teams, setTeams, query: teamsQuery } = useTeams(id);
   const [week, setWeek] = useState<number>(1);
-  const { data: playerData, isLoading: scoresLoading } = usePlayerScores(
-    id,
-    week
-  );
+  const { data: scores, isLoading: scoresLoading } = usePlayerScores(id, week);
+  const playerData = useMemo(() => {
+    if (!scores) return undefined;
+    return { players: withRosterScoreAliases(scores.players, teams, week) };
+  }, [scores, teams, week]);
   const nflScheduleQuery = useNflSchedule();
   const defenseStatsQuery = useNflDefenseStats(id, league?.scoringSettings);
   useEffect(() => {

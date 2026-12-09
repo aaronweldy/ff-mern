@@ -20,10 +20,7 @@ export const useRunScoresMutation = (
     {
       onSuccess: (data) => {
         queryClient.setQueryData(queryKeys.teams(id), { teams: data.teams });
-        queryClient.setQueryData(queryKeys.playerScores(id, week), {
-          teams: data.teams,
-          players: data.data,
-        });
+        queryClient.setQueryData(queryKeys.playerScores(id, week), { players: data.data });
         queryClient.invalidateQueries(queryKeys.teams(id));
         queryClient.invalidateQueries(queryKeys.playerScores(id, week));
         queryClient.invalidateQueries(queryKeys.allTeams());

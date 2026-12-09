@@ -1,21 +1,22 @@
-import { PlayerScoresResponse } from "@ff-mern/ff-types";
+import type { PlayerScoresResponse } from "@ff-mern/ff-types";
 import { useQuery } from "react-query";
 import { apiPost } from "../../API/client";
 import { queryKeys } from "./queryKeys";
 
-const fetchPlayerScores = (leagueId: string, week: number, players?: string[]) =>
-  apiPost<PlayerScoresResponse>(`/api/v1/league/${leagueId}/playerScores/`, {
-    players,
+type ScoresOnlyResponse = Pick<PlayerScoresResponse, "players">;
+
+const fetchPlayerScores = (leagueId: string, week: number) =>
+  apiPost<ScoresOnlyResponse>(`/api/v1/league/${leagueId}/playerScores/`, {
     week,
+    scoresOnly: true,
   });
 
 export const usePlayerScores = (
   leagueId: string,
   week: number,
-  players?: string[]
-) => {
-  return useQuery<PlayerScoresResponse, Error>(
-    queryKeys.playerScores(leagueId, week),
-    () => fetchPlayerScores(leagueId, week, players)
-  );
-};
+  enabled = true
+) => useQuery<ScoresOnlyResponse, Error>(
+  queryKeys.playerScores(leagueId, week),
+  () => fetchPlayerScores(leagueId, week),
+  { enabled: enabled && !!leagueId && Number.isInteger(week) && week >= 1 }
+);

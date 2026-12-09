@@ -29,7 +29,7 @@ function percentile(sortedValues, quantile) {
 
 const results = [...requestsByEndpoint].map(([endpoint, requests]) => {
   const durations = requests.map(({ durationMs }) => durationMs).sort((a, b) => a - b);
-  const phaseP95 = (key) => percentile(
+  const fieldP95 = (key) => percentile(
     requests.map((request) => request[key]).filter(Number.isFinite).sort((a, b) => a - b),
     0.95
   );
@@ -39,11 +39,15 @@ const results = [...requestsByEndpoint].map(([endpoint, requests]) => {
     "p50 ms": percentile(durations, 0.5),
     "p95 ms": percentile(durations, 0.95),
     ">= 1500 ms": durations.filter((ms) => ms >= 1500).length,
-    "Firestore p95 ms": phaseP95("firestoreMs"),
-    "NFLverse p95 ms": phaseP95("nflverseMs"),
-    "Teams query p95 ms": phaseP95("firestoreTeamsMs"),
-    "League read p95 ms": phaseP95("firestoreLeagueMs"),
-    "Player scores read p95 ms": phaseP95("firestorePlayerScoresMs"),
+    "Firestore p95 ms": fieldP95("firestoreMs"),
+    "NFLverse p95 ms": fieldP95("nflverseMs"),
+    "Teams total p95 ms": fieldP95("firestoreTeamsMs"),
+    "Teams query p95 ms": fieldP95("firestoreTeamsQueryMs"),
+    "Teams decode p95 ms": fieldP95("firestoreTeamsDecodeMs"),
+    "Team docs p95": fieldP95("firestoreTeamsDocuments"),
+    "Teams JSON bytes p95": fieldP95("teamsResponseBytes"),
+    "League read p95 ms": fieldP95("firestoreLeagueMs"),
+    "Player scores read p95 ms": fieldP95("firestorePlayerScoresMs"),
   };
 });
 
