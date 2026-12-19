@@ -7,7 +7,6 @@ import {
 } from "@ff-mern/ff-types";
 import { useMutation, useQueryClient } from "react-query";
 import { apiPost } from "../../API/client";
-import { getWeeklyLineup } from "../../Components/utils/getWeeklyLineup";
 import { queryKeys } from "./queryKeys";
 
 export type QuicksetAllTeamsRequest = {
@@ -26,13 +25,6 @@ export const useUpdateAllTeamsMutation = (
       return {
         teams: await Promise.all<Team>(
           teams.map(async (team) => {
-            if (Object.keys(team.weekInfo[week].finalizedLineup).length === 0) {
-              team.weekInfo[week].finalizedLineup = getWeeklyLineup(
-                week,
-                team,
-                lineupSettings
-              );
-            }
             const { team: updated } = await apiPost<SingleTeamResponse>(
               `/api/v1/team/setLineupFromProjection/`,
               {

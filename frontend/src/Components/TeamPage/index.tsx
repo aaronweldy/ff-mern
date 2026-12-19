@@ -1,7 +1,6 @@
 import { FinalizedPlayer, LineupSettings, Week } from "@ff-mern/ff-types";
 import { useAuthUser } from "@react-query-firebase/auth";
 import { getDownloadURL, ref, uploadString } from "firebase/storage";
-import cloneDeep from "lodash/cloneDeep";
 import { useMemo, useState } from "react";
 import { Button, Col, Container, Row, Toast } from "react-bootstrap";
 import { useParams } from "react-router-dom";
@@ -10,13 +9,13 @@ import { auth, storage } from "../../firebase-config";
 import { useSingleTeam } from "../../hooks/query/useSingleTeam";
 import { useLeagueScoringData } from "../../hooks/useLeagueScoringData";
 import { useSuperflexData } from "../../hooks/useSuperflexData";
-import { useTeamTable } from "../../hooks/useTeamTable";
+import { editTeamLineup } from "../../hooks/useTeamTable";
 import EditWeek from "../shared/EditWeek";
 import ImageModal from "../shared/ImageModal";
 import LeagueButton from "../shared/LeagueButton";
 import { QuicksetDropdown } from "../shared/QuicksetDropdown";
 import { TeamTable } from "../shared/TeamTable";
-import { findPlayerInLineup, getWeeklyLineup } from "../utils/getWeeklyLineup";
+import { getWeeklyLineup } from "../utils/getWeeklyLineup";
 import { DisplayLastUpdated } from "./DisplayLastUpdated";
 import { Header } from "./Header";
 import { SuperflexModal } from "./SuperflexModal";
@@ -57,7 +56,7 @@ const TeamPage = () => {
     league
   );
   const lineup = useMemo(
-    () => getWeeklyLineup(week, team, league?.lineupSettings),
+    () => getWeeklyLineup(week, team, league?.lineupSettings, league?.lastScoredWeek),
     [week, team, league]
   );
   const loadingStarterRows = league
@@ -67,7 +66,6 @@ const TeamPage = () => {
       )
     : 8;
   const loadingBenchRows = lineup.bench?.length || 6;
-  const { handlePlayerChange, handleBenchPlayer } = useTeamTable();
   const canEditRoster = useMemo(() => {
     if (!league) {
       return false;
@@ -138,49 +136,20 @@ const TeamPage = () => {
   };
 
   const onChange = (
-    selectedPlayer: FinalizedPlayer,
-    name: string,
-    swapPlayer: FinalizedPlayer,
-    selectedIndex: number
+    selected: FinalizedPlayer,
+    action: string,
+    other?: FinalizedPlayer
   ) => {
-    if (team) {
-      const tempTeam = cloneDeep(team);
-      const tempLineup = getWeeklyLineup(
-        week,
-        tempTeam,
-        league?.lineupSettings
-      );
-      const selectedTempPlayer = findPlayerInLineup(tempLineup, selectedPlayer);
-      const swapTempPlayer = findPlayerInLineup(tempLineup, swapPlayer);
-      console.log(selectedTempPlayer, swapTempPlayer, selectedIndex);
-      if (selectedTempPlayer && swapTempPlayer) {
-        handlePlayerChange(
-          selectedTempPlayer.player,
-          name,
-          swapTempPlayer.player,
-          selectedTempPlayer.index,
-          tempLineup
-        );
-        updateTeamMutation.mutate({ team: tempTeam });
-      }
-    }
+    if (!team || updateTeamMutation.isLoading) return;
+    const edited = editTeamLineup(team, week, lineup, selected, action, other);
+    if (edited) updateTeamMutation.mutate({
+      team: edited,
+      editWeek: week,
+      original: team.weekInfo[week].finalizedLineup,
+      isAdmin: false,
+    });
   };
-
-  const onBench = (selectedPlayer: FinalizedPlayer) => {
-    if (team) {
-      const tempTeam = cloneDeep(team);
-      const tempLineup = getWeeklyLineup(
-        week,
-        tempTeam,
-        league?.lineupSettings
-      );
-      const selectedTempPlayer = findPlayerInLineup(tempLineup, selectedPlayer);
-      if (selectedTempPlayer) {
-        handleBenchPlayer(selectedTempPlayer.player, tempLineup);
-        updateTeamMutation.mutate({ team: tempTeam });
-      }
-    }
-  };
+  const onBench = (player: FinalizedPlayer) => onChange(player, "bench");
 
   const pageIsLoading = scoringDataLoading || teamLoading || !user.isSuccess;
 

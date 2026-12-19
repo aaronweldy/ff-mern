@@ -12,7 +12,7 @@ import {
   Week,
 } from "@ff-mern/ff-types";
 import { getWeeklyLineup } from "../utils/getWeeklyLineup";
-import { useTeamTable } from "../../hooks/useTeamTable";
+import { editTeamLineup } from "../../hooks/useTeamTable";
 import { useNflSchedule } from "../../hooks/query/useNflSchedule";
 import { useNflDefenseStats } from "../../hooks/query/useNflDefenseStats";
 import { useLeagueScoringData } from "../../hooks/useLeagueScoringData";
@@ -34,15 +34,20 @@ export default function AdjustLineups() {
   );
   const {
     team: selectedTeam,
+    errorMessage,
     updateTeamMutation,
     setHighestProjectedLineupMutation,
   } = useSingleTeam(selectedTeamId, true);
   const scheduleQuery = useNflSchedule();
   const defenseStatsQuery = useNflDefenseStats(id, league?.scoringSettings);
-  const { handlePlayerChange, handleBenchPlayer } = useTeamTable();
   const currentLineup = useMemo(() => {
     if (selectedTeam && league) {
-      return getWeeklyLineup(week, selectedTeam, league.lineupSettings);
+      return getWeeklyLineup(
+        week,
+        selectedTeam,
+        league.lineupSettings,
+        league.lastScoredWeek
+      );
     }
     return {} as FinalizedLineup;
   }, [selectedTeam, week, league]);
@@ -58,36 +63,33 @@ export default function AdjustLineups() {
     setSelectedTeamId(e.target.value);
   };
 
-  const onPlayerChange = (
-    selectedPlayer: FinalizedPlayer,
-    name: string,
-    swapPlayer: FinalizedPlayer,
-    selectedIndex: number,
-    teamId?: string
+  const onChange = (
+    selected: FinalizedPlayer,
+    action: string,
+    other?: FinalizedPlayer
   ) => {
-    if (teamId && selectedTeam) {
-      handlePlayerChange(
-        selectedPlayer,
-        name,
-        swapPlayer,
-        selectedIndex,
-        currentLineup
-      );
-      selectedTeam.weekInfo[week].finalizedLineup = currentLineup;
-      updateTeamMutation.mutate({ team: selectedTeam, isAdmin: true });
-    }
+    if (!selectedTeam || updateTeamMutation.isLoading) return;
+    const edited = editTeamLineup(
+      selectedTeam,
+      week,
+      currentLineup,
+      selected,
+      action,
+      other
+    );
+    if (edited)
+      updateTeamMutation.mutate({
+        team: edited,
+        editWeek: week,
+        original: selectedTeam.weekInfo[week].finalizedLineup,
+        isAdmin: true,
+      });
   };
-
-  const onBench = (selectedPlayer: FinalizedPlayer, teamId?: string) => {
-    if (teamId && selectedTeam) {
-      handleBenchPlayer(selectedPlayer, currentLineup);
-      selectedTeam.weekInfo[week].finalizedLineup = currentLineup;
-      updateTeamMutation.mutate({ team: selectedTeam, isAdmin: true });
-    }
-  };
+  const onBench = (player: FinalizedPlayer) => onChange(player, "bench");
 
   return (
     <Container>
+      {errorMessage && <div role="alert">{errorMessage}</div>}
       <Row className="mt-3">
         <Col>
           <LeagueButton id={id} />
@@ -112,61 +114,66 @@ export default function AdjustLineups() {
           />
         </Col>
       </Row>
-      {selectedTeam &&
-        league &&
-        scheduleQuery.isSuccess && (
-          <Row className="mt-3">
-            <Col sm={2}>
-              <h2>{selectedTeam.name}</h2>
-            </Col>
-            <Col>
-              <QuicksetDropdown
-                week={week}
-                mutationFn={setHighestProjectedLineupMutation}
-                lineupSettings={league.lineupSettings}
-              />
-            </Col>
-            <Col xs={12}>
-              <h4>Starters</h4>
-            </Col>
-            <Col xs={12}>
-              <TeamTable
-                players={currentLineup}
-                positionsInTable={league.lineupSettings}
-                name="starters"
-                nflDefenseStats={defenseStatsQuery.data?.data}
-                nflDefenseMetadata={defenseStatsQuery.data?.metadata}
-                nflSchedule={scheduleQuery.data}
-                week={week.toString() as Week}
-                handleBenchPlayer={onBench}
-                handlePlayerChange={onPlayerChange}
-                isOwner
-                isAdmin
-                teamId={selectedTeam.id}
-              />
-            </Col>
-            <Col xs={12}>
-              <h4>Bench</h4>
-            </Col>
-            <Col xs={12}>
-              <TeamTable
-                players={currentLineup}
-                positionsInTable={{ bench: 1 } as LineupSettings}
-                name="bench"
-                nflDefenseStats={defenseStatsQuery.data?.data}
-                nflDefenseMetadata={defenseStatsQuery.data?.metadata}
-                nflSchedule={scheduleQuery.data}
-                week={week.toString() as Week}
-                handleBenchPlayer={onBench}
-                handlePlayerChange={onPlayerChange}
-                isOwner
-                isAdmin
-                teamId={selectedTeam.id}
-              />
-            </Col>
-          </Row>
-        )}
-      {(setHighestProjectedLineupMutation.isLoading ||
+      {selectedTeam && league && scheduleQuery.isSuccess && (
+        <Row className="mt-3">
+          <Col sm={2}>
+            <h2>{selectedTeam.name}</h2>
+          </Col>
+          <Col>
+            <QuicksetDropdown
+              week={week}
+              mutationFn={setHighestProjectedLineupMutation}
+              lineupSettings={league.lineupSettings}
+            />
+          </Col>
+          <Col xs={12}>
+            <h4>Starters</h4>
+          </Col>
+          <Col xs={12}>
+            <TeamTable
+              players={currentLineup}
+              positionsInTable={
+                Object.fromEntries(
+                  Object.entries(currentLineup)
+                    .filter(([slot]) => slot !== "bench")
+                    .map(([slot, rows]) => [slot, rows.length])
+                ) as LineupSettings
+              }
+              name="starters"
+              nflDefenseStats={defenseStatsQuery.data?.data}
+              nflDefenseMetadata={defenseStatsQuery.data?.metadata}
+              nflSchedule={scheduleQuery.data}
+              week={week.toString() as Week}
+              handleBenchPlayer={onBench}
+              handlePlayerChange={onChange}
+              isOwner
+              isAdmin
+              teamId={selectedTeam.id}
+            />
+          </Col>
+          <Col xs={12}>
+            <h4>Bench</h4>
+          </Col>
+          <Col xs={12}>
+            <TeamTable
+              players={currentLineup}
+              positionsInTable={{ bench: 1 } as LineupSettings}
+              name="bench"
+              nflDefenseStats={defenseStatsQuery.data?.data}
+              nflDefenseMetadata={defenseStatsQuery.data?.metadata}
+              nflSchedule={scheduleQuery.data}
+              week={week.toString() as Week}
+              handleBenchPlayer={onBench}
+              handlePlayerChange={onChange}
+              isOwner
+              isAdmin
+              teamId={selectedTeam.id}
+            />
+          </Col>
+        </Row>
+      )}
+      {(updateTeamMutation.isLoading ||
+        setHighestProjectedLineupMutation.isLoading ||
         updateAllLineups.isLoading) && <div className="spinning-loader" />}
     </Container>
   );

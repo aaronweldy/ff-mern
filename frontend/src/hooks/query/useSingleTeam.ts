@@ -1,4 +1,9 @@
-import { QuicksetRequest, SingleTeamResponse, Team } from "@ff-mern/ff-types";
+import {
+  FinalizedLineup,
+  QuicksetRequest,
+  SingleTeamResponse,
+  Team,
+} from "@ff-mern/ff-types";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "react-query";
 import { apiGet, apiPost, apiPut } from "../../API/client";
@@ -34,22 +39,31 @@ export const useSingleTeam = (teamId?: string, commissionerMode = false) => {
       }
     );
   };
-  const updateTeamMutation = useMutation<SingleTeamResponse, Error, { team: Team; isAdmin?: boolean }>(
-    async ({ team: newTeam, isAdmin }) =>
+  const updateTeamMutation = useMutation<
+    SingleTeamResponse,
+    Error,
+    {
+      team: Team;
+      isAdmin?: boolean;
+      editWeek?: number;
+      original?: FinalizedLineup;
+    }
+  >(
+    async (change) =>
       apiPut<SingleTeamResponse>(`/api/v1/team/updateSingleTeam/`, {
-        team: newTeam,
-        isAdmin,
+        ...change,
       }),
     {
       onSuccess: (response) => {
-        queryClient.setQueryData(queryKeys.team(teamId), {
+        setErrorMessage(null);
+        queryClient.setQueryData(queryKeys.team(response.team.id), {
           team: response.team,
         });
-        queryClient.invalidateQueries(queryKeys.team(teamId));
+        queryClient.invalidateQueries(queryKeys.team(response.team.id));
         queryClient.invalidateQueries(queryKeys.allTeams());
       },
       onError: (error) => {
-        console.error(error);
+        queryClient.invalidateQueries(queryKeys.team(teamId));
         setErrorMessage(`Failed to update team: ${error.message}`);
       },
     }
@@ -69,10 +83,11 @@ export const useSingleTeam = (teamId?: string, commissionerMode = false) => {
       }),
     {
       onSuccess: (response) => {
-        queryClient.setQueryData(queryKeys.team(teamId), {
+        setErrorMessage(null);
+        queryClient.setQueryData(queryKeys.team(response.team.id), {
           team: response.team,
         });
-        queryClient.invalidateQueries(queryKeys.team(teamId));
+        queryClient.invalidateQueries(queryKeys.team(response.team.id));
         queryClient.invalidateQueries(queryKeys.allTeams());
       },
     }

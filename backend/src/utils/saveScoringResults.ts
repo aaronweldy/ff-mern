@@ -132,5 +132,20 @@ export const saveScoringResults = async (
         ...substitution,
       })
     );
+  for (const warning of result.errors) {
+    console.warn(
+      JSON.stringify({
+        event: "scoring_lineup_warning",
+        leagueId,
+        season,
+        week,
+        teamId: warning.team.id,
+        slot: warning.player.lineup,
+        starter: warning.player.fullName,
+        backup: warning.player.backup,
+        reason: warning.desc,
+      })
+    );
+  }
   return result;
 };

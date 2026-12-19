@@ -75,16 +75,20 @@ export const resolveScoringLineup = (
           };
       } else if (player.backup && player.backup !== "None") {
         backup = source.bench?.find((p) => p.fullName === player.backup);
-        if (
-          !backup ||
-          used.has(scoringName(backup.sanitizedName)) ||
-          !slot.split("/").includes(backup.position) ||
-          !data[backup.sanitizedName] ||
-          !Number.isFinite(data[backup.sanitizedName].scoring.totalPoints)
-        ) {
+        let reason = "";
+        if (!backup) reason = "not on the submitted bench";
+        else if (used.has(scoringName(backup.sanitizedName)))
+          reason = "already used";
+        else if (!slot.split("/").includes(backup.position))
+          reason = "ineligible for " + slot;
+        else if (
+          !Number.isFinite(data[backup.sanitizedName]?.scoring.totalPoints)
+        )
+          reason = "missing scoring data";
+        if (reason) {
           warn(
             player,
-            `Backup ${player.backup} is unavailable, already used, ineligible, or missing scoring data; retained ${player.fullName}.`
+            `Backup ${player.backup} is ${reason}; retained ${player.fullName}.`
           );
           continue;
         }
