@@ -41,7 +41,6 @@ type TeamTableProps = {
     player: FinalizedPlayer,
     name: TableType,
     opp: FinalizedPlayer,
-    sidx: number,
     teamId?: string
   ) => void;
   handleBenchPlayer: (player: FinalizedPlayer, teamId?: string) => void;
@@ -296,7 +295,7 @@ export const TeamTable = ({
                             true,
                             players
                           )}
-                          disabled={playerPlayed}
+                          disabled={playerPlayed || !player.fullName}
                           handlePlayerChange={handlePlayerChange}
                           teamId={teamId}
                           actionType="backup"

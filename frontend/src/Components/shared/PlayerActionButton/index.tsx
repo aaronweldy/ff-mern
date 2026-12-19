@@ -12,7 +12,6 @@ interface PlayerActionButtonProps {
     player: FinalizedPlayer,
     name: TableType,
     oppPlayer: FinalizedPlayer,
-    sidx: number,
     teamId?: string
   ) => void;
   handleBenchPlayer?: (player: FinalizedPlayer, teamId?: string) => void;
@@ -47,7 +46,7 @@ export const PlayerActionButton: React.FC<PlayerActionButtonProps> = ({
             <Dropdown.Item
               key={j}
               onClick={() =>
-                handlePlayerChange(player, tableType, oppPlayer, -1, teamId)
+                handlePlayerChange(player, tableType, oppPlayer, teamId)
               }
             >
               {oppPlayer.lineup}: {oppPlayer.fullName}
@@ -82,7 +81,7 @@ export const PlayerActionButton: React.FC<PlayerActionButtonProps> = ({
           <Dropdown.Item
             key={j}
             onClick={() =>
-              handlePlayerChange(player, "backup", oppPlayer, -1, teamId)
+              handlePlayerChange(player, "backup", oppPlayer, teamId)
             }
           >
             {oppPlayer.fullName}
@@ -99,7 +98,6 @@ export const PlayerActionButton: React.FC<PlayerActionButtonProps> = ({
                 "" as AbbreviatedNflTeam,
                 "bench"
               ),
-              -1,
               teamId
             )
           }

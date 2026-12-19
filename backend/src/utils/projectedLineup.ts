@@ -76,5 +76,17 @@ export const buildProjectedLineup = (
       (player) =>
         ({ ...player, lineup: "bench", backup: "" } as FinalizedPlayer)
     );
+  for (const [slot, players] of Object.entries(lineup)) {
+    if (slot === "bench") continue;
+    for (const player of players) {
+      if (
+        !lineup.bench.some(
+          (p) =>
+            p.fullName === player.backup && slot.split("/").includes(p.position)
+        )
+      )
+        player.backup = "";
+    }
+  }
   return lineup;
 };

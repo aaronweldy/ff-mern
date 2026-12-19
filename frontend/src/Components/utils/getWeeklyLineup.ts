@@ -41,19 +41,23 @@ const getPlayersInLineup = (lineup: FinalizedLineup) => {
 export const getWeeklyLineup = (
   week: number = 1,
   team?: Team,
-  lineupSettings?: LineupSettings
+  lineupSettings?: LineupSettings,
+  lastScoredWeek = 0
 ) => {
   if (!lineupSettings || !team) {
     return {} as FinalizedLineup;
-  } else if (team.weekInfo[week].isSuperflex) {
-    team.weekInfo[week].finalizedLineup["bench"] = getBench(
-      team,
-      getPlayersInLineup(team.weekInfo[week].finalizedLineup)
-    );
-    return team.weekInfo[week].finalizedLineup;
+  }
+  const saved = team.weekInfo[week].finalizedLineup;
+  // A historical bench (even an empty one) belongs to that week's roster.
+  if (week < lastScoredWeek && saved.bench) return saved;
+  const teamLatestLineup = { ...saved };
+  for (const pos of Object.keys(saved) as Position[])
+    teamLatestLineup[pos] = [...saved[pos]];
+  if (team.weekInfo[week].isSuperflex) {
+    teamLatestLineup.bench = getBench(team, getPlayersInLineup(saved));
+    return teamLatestLineup;
   }
   const notBenched = new Set<string>();
-  const teamLatestLineup = team.weekInfo[week].finalizedLineup;
   const currentFinalizedLineup = (Object.keys(lineupSettings) as Position[])
     .sort(lineupSorter)
     .reduce((currLineup, pos) => {
@@ -83,25 +87,5 @@ export const getWeeklyLineup = (
       return currLineup;
     }, teamLatestLineup);
   currentFinalizedLineup["bench"] = getBench(team, notBenched);
-  if (Object.keys(team.weekInfo[week].finalizedLineup).length === 0) {
-    team.weekInfo[week].finalizedLineup = currentFinalizedLineup;
-  }
   return currentFinalizedLineup;
 };
-
-type PlayerLineupInfo = {
-  player: FinalizedPlayer;
-  index: number;
-}
-
-export const findPlayerInLineup = (lineup: FinalizedLineup, player: FinalizedPlayer): PlayerLineupInfo | null => {
-  for (const pos of Object.keys(lineup)) {
-    const players = lineup[pos as Position];
-    for (const p of players) {
-      if (p.fullName === player.fullName && p.position === player.position && p.sanitizedName === player.sanitizedName && (p.lineup === 'bench' || p.lineup.indexOf(player.lineup) >= 0)) {
-        return { player: p, index: players.indexOf(p) };
-      }
-    }
-  }
-  return null;
-}

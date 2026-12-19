@@ -12,6 +12,7 @@ import { fetchPlayerProjections } from "../utils/fetchRoutes.js";
 import { assertLineupUnlocked, TeamUpdateError } from "../utils/lineupLocks.js";
 import { isLeagueCommissioner, requireAuth } from "../middleware/auth.js";
 import { buildProjectedLineup } from "../utils/projectedLineup.js";
+import { applyWeekEdit, prepareLineupWrites } from "../utils/lineupWrites.js";
 const router = Router();
 
 // All lineup writes validate against the latest stored team in a transaction.
@@ -22,7 +23,8 @@ const saveTeams = async (
   requestOverride = false
 ): Promise<Team[]> => {
   const schedule = await getNflSchedule();
-  return db.runTransaction(async (transaction) => {
+  const result = await db.runTransaction(async (transaction) => {
+    const changes: object[] = [];
     const saved: Team[] = [];
     for (const update of updates) {
       const doc = db.collection("teams").doc(update.id);
@@ -33,6 +35,7 @@ const saveTeams = async (
         throw new TeamUpdateError(403, "Not authorized to update this team");
       }
       const next = update.build(previous);
+      changes.push(...prepareLineupWrites(previous, next));
       // Commissioner membership alone never unlocks the regular Team page.
       assertLineupUnlocked(
         previous,
@@ -47,8 +50,10 @@ const saveTeams = async (
     saved.forEach((team) =>
       transaction.set(db.collection("teams").doc(team.id), team)
     );
-    return saved;
+    return { saved, changes };
   });
+  for (const change of result.changes) console.log(JSON.stringify(change));
+  return result.saved;
 };
 
 const sendUpdateError = (res: import("express").Response, error: unknown) => {
@@ -112,11 +117,24 @@ router.post("/updateTeams/", requireAuth, async (req, res) => {
 });
 
 router.put("/updateSingleTeam/", requireAuth, async (req, res) => {
-  const { team, isAdmin } = req.body as { team: Team; isAdmin?: boolean };
+  const { team, isAdmin, editWeek, original } = req.body as {
+    team: Team;
+    isAdmin?: boolean;
+    editWeek?: number;
+    original?: FinalizedLineup;
+  };
   try {
     const [saved] = await saveTeams(
       req.user!.uid,
-      [{ id: team.id, build: () => team }],
+      [
+        {
+          id: team.id,
+          build: (previous) =>
+            editWeek === undefined
+              ? team
+              : applyWeekEdit(previous, team, editWeek, original),
+        },
+      ],
       isAdmin === true
     );
     res.status(200).send({ team: saved });
@@ -168,6 +186,10 @@ router.post("/setLineupFromProjection/", requireAuth, async (req, res) => {
     ) {
       throw new TeamUpdateError(403, "Not authorized to update this team");
     }
+    const league = (
+      await db.collection("leagues").doc(stored.league).get()
+    ).data();
+    const historical = weekNum < (league?.lastScoredWeek ?? 0);
     let projections: Record<string, number>;
     if (type === "Projection") {
       try {
@@ -188,17 +210,55 @@ router.post("/setLineupFromProjection/", requireAuth, async (req, res) => {
           build: (previous) => {
             if (!previous.weekInfo[weekNum])
               throw new TeamUpdateError(400, "Invalid lineup week.");
+            const target = previous.weekInfo[weekNum].finalizedLineup;
+            const snapshot =
+              historical && target.bench
+                ? Object.values(target)
+                    .flat()
+                    .filter((p) => p.fullName)
+                : undefined;
             let lineup: FinalizedLineup;
             try {
               lineup =
                 type === "LastWeek"
-                  ? previous.weekInfo[weekNum - 1].finalizedLineup
+                  ? structuredClone(
+                      previous.weekInfo[weekNum - 1].finalizedLineup
+                    )
                   : buildProjectedLineup(
-                      previous.rosteredPlayers,
+                      snapshot
+                        ? snapshot
+                            .filter((p) => p.team !== "None")
+                            .map((p) => ({
+                              fullName: p.fullName,
+                              sanitizedName: p.sanitizedName,
+                              position: p.position,
+                              team: p.team as Team["rosteredPlayers"][number]["team"],
+                            }))
+                        : previous.rosteredPlayers,
                       previous.weekInfo[weekNum].finalizedLineup,
                       projections,
                       lineupSettings
                     );
+              if (type === "LastWeek" && snapshot) {
+                const starters = new Set(
+                  Object.entries(lineup)
+                    .filter(([slot]) => slot !== "bench")
+                    .flatMap(([, rows]) =>
+                      rows.filter((p) => p.fullName).map((p) => p.sanitizedName)
+                    )
+                );
+                if (
+                  [...starters].some(
+                    (name) => !snapshot.some((p) => p.sanitizedName === name)
+                  )
+                )
+                  throw new Error(
+                    "Last week's starters are not on this week's roster."
+                  );
+                lineup.bench = snapshot
+                  .filter((p) => !starters.has(p.sanitizedName))
+                  .map((p) => ({ ...p, lineup: "bench", backup: "" }));
+              }
             } catch (error) {
               throw new TeamUpdateError(
                 422,

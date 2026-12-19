@@ -40,6 +40,7 @@ test("team API enforces kickoff locks and saves only authorized complete transac
   const teams = new Map<string, Team>();
   let locked = true;
   let liveSchedule: Record<string, unknown> | undefined;
+  let lastScoredWeek = 0;
   let failProjections = false;
   let beforeTransaction: (() => void) | undefined;
   let writes = 0;
@@ -60,7 +61,7 @@ test("team API enforces kickoff locks and saves only authorized complete transac
     data: () => {
       if (collection === "teams")
         return teams.has(id) ? clone(teams.get(id)) : undefined;
-      if (collection === "leagues") return { commissioners: ["commissioner"] };
+      if (collection === "leagues") return { commissioners: ["commissioner"], lastScoredWeek };
       if (collection === "playerProjections") {
         if (failProjections) throw new Error("Fixture projection outage");
         return {
@@ -174,9 +175,50 @@ test("team API enforces kickoff locks and saves only authorized complete transac
     writes = 0;
     locked = true;
     liveSchedule = undefined;
+    lastScoredWeek = 0;
     failProjections = false;
   };
   try {
+    await t.test("commissioner override cannot save a bench label or duplicate starter", async () => {
+      reset();
+      const team = fixture();
+      const lineup = team.weekInfo[2].finalizedLineup;
+      lineup.WR[0].lineup = "bench";
+      const save = () => request("updateSingleTeam", { team, isAdmin: true }, "commissioner", "PUT");
+      assert.equal((await save()).status, 422);
+      lineup.WR[0].lineup = "WR";
+      lineup.bench.push({ ...lineup.WR[0], lineup: "bench" });
+      assert.equal((await save()).status, 422);
+      assert.equal(writes, 0);
+    });
+    await t.test("scoped correction keeps concurrent scoring and rejects a stale retry", async () => {
+      reset();
+      const team = fixture();
+      const original = clone(team.weekInfo[2].finalizedLineup);
+      team.weekInfo[2].finalizedLineup.WR[0] = player("Future", "MIA");
+      teams.get("team")!.weekInfo[1].weekScore = 42;
+      const save = () => request("updateSingleTeam", {
+        team, editWeek: 2, original, isAdmin: true,
+      }, "commissioner", "PUT");
+      assert.equal((await save()).status, 200);
+      assert.equal(teams.get("team")!.weekInfo[1].weekScore, 42);
+      assert.equal((await save()).status, 409);
+      assert.equal(writes, 1);
+    });
+    await t.test("historical projection excludes current additions and retains the old bench", async () => {
+      reset();
+      lastScoredWeek = 3;
+      teams.get("team")!.weekInfo[2].finalizedLineup.bench.push(
+        new FinalizedPlayer("Traded", "WR", "BUF", "bench")
+      );
+      const result = await request("setLineupFromProjection", {
+        team: fixture(), week: "2", type: "Projection", isAdmin: true,
+      }, "commissioner");
+      assert.equal(result.status, 200);
+      const lineup = result.body.team.weekInfo[2].finalizedLineup;
+      assert.equal(lineup.WR[0].fullName, "Locked");
+      assert.equal(lineup.bench[0].fullName, "Traded");
+    });
     for (const type of ["Projection", "LastWeek"]) {
       await t.test(
         `${type} rejects owner changes to locked players without a write`,
