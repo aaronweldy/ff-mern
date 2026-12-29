@@ -1,6 +1,6 @@
 import { DraftState } from "@ff-mern/ff-types";
 import { useQuery } from "react-query";
-import { apiGet } from "../../API/client";
+import { apiPublicGet } from "../../API/client";
 import { queryKeys } from "./queryKeys";
 
 type DraftResponse = {
@@ -8,7 +8,7 @@ type DraftResponse = {
 };
 
 const fetchDraftForLeague = (id: string) =>
-  apiGet<DraftResponse>(`/api/v1/league/${id}/draft/`);
+  apiPublicGet<DraftResponse>(`/api/v1/league/${id}/draft/`);
 
 export const useDraftForLeague = (leagueId: string) => {
   return useQuery<DraftResponse, Error>(queryKeys.draftForLeague(leagueId), () =>

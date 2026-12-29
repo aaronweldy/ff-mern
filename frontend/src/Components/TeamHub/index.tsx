@@ -1,10 +1,9 @@
-import { Team } from "@ff-mern/ff-types";
 import { useAuthUser } from "@react-query-firebase/auth";
 import "firebase/auth";
 import { getDownloadURL, ref } from "firebase/storage";
 import { useEffect, useState } from "react";
-import { Button, Container, Dropdown } from "react-bootstrap";
-import { Navigate } from "react-router-dom";
+import { Container, Dropdown } from "react-bootstrap";
+import { Link, Navigate } from "react-router-dom";
 import "../../CSS/LeaguePages.css";
 import { auth, storage } from "../../firebase-config";
 import { useTeamsByUser } from "../../hooks/query/useTeamsByUser";
@@ -17,7 +16,7 @@ const TeamHub = () => {
   const teamRowsLoading = !user.isSuccess || userTeamsQuery.isLoading;
   useEffect(() => {
     if (userTeamsQuery.isSuccess) {
-      userTeamsQuery.data.teams.forEach((team: Team) => {
+      userTeamsQuery.data.teams.forEach((team) => {
         if (team.leagueLogo !== import.meta.env.VITE_DEFAULT_LOGO) {
           getDownloadURL(ref(storage, `logos/${team.leagueLogo}`)).then(
             (newUrl) => {
@@ -59,9 +58,9 @@ const TeamHub = () => {
           {userTeamsQuery.isSuccess &&
             userTeamsQuery.data.teams.map((team) => (
               <div className="team-hub-team-row" key={team.id}>
-                <a
+                <Link
                   className="team-hub-team-link"
-                  href={`/league/${team.league}/team/${team.id}/`}
+                  to={`/league/${team.league}/team/${team.id}/`}
                 >
                   <StableImage
                     size="row"
@@ -73,12 +72,12 @@ const TeamHub = () => {
                     <div className="team-hub-team-name">{team.name}</div>
                     <div className="team-hub-team-league">{team.leagueName}</div>
                   </div>
-                </a>
+                </Link>
                 <div className="team-hub-team-actions">
                   {team.isCommissioner && (
                     <span className="team-hub-commissioner">Commissioner</span>
                   )}
-                  <Button href={`/league/${team.league}/`}>Go to league</Button>
+                  <Link className="btn btn-primary" to={`/league/${team.league}/`}>Go to league</Link>
                 </div>
               </div>
             ))}

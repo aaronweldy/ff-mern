@@ -41,18 +41,19 @@ async function getAuthHeader(): Promise<Record<string, string>> {
 
 export type ApiFetchOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
+  publicRead?: boolean;
 };
 
 export async function apiFetch<T>(
   path: string,
   options: ApiFetchOptions = {}
 ): Promise<T> {
-  const { body, headers, ...rest } = options;
-  const authHeader = await getAuthHeader();
+  const { body, headers, publicRead, ...rest } = options;
+  const authHeader = publicRead && rest.method === "GET" ? {} : await getAuthHeader();
   const resp = await fetch(`${getBaseUrl()}${path}`, {
     ...rest,
     headers: {
-      "content-type": "application/json",
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
       ...authHeader,
       ...(headers ?? {}),
     },
@@ -89,6 +90,10 @@ export async function apiFetch<T>(
   const text = await resp.text();
   return (text ? JSON.parse(text) : undefined) as T;
 }
+
+// Public GETs need neither a Firebase token nor a CORS preflight.
+export const apiPublicGet = <T>(path: string) =>
+  apiFetch<T>(path, { method: "GET", publicRead: true });
 
 export const apiGet = <T>(path: string, options?: ApiFetchOptions) =>
   apiFetch<T>(path, { ...options, method: "GET" });

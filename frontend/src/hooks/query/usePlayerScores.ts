@@ -18,5 +18,8 @@ export const usePlayerScores = (
 ) => useQuery<ScoresOnlyResponse, Error>(
   queryKeys.playerScores(leagueId, week),
   () => fetchPlayerScores(leagueId, week),
-  { enabled: enabled && !!leagueId && Number.isInteger(week) && week >= 1 }
+  {
+    enabled: enabled && !!leagueId && Number.isInteger(week) && week >= 1,
+    staleTime: 30_000,
+  }
 );

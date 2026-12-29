@@ -20,6 +20,7 @@ import {
   scoreAllPlayers,
 } from "../utils/fetchRoutes.js";
 import { saveScoringResults } from "../utils/saveScoringResults.js";
+import { readStandings } from "../utils/standings.js";
 import { withRosterScoreAliases } from "../utils/scoringNames.js";
 import { consolidateCumulativeScores } from "../utils/cumulativeScoring.js";
 import { fetchCompletedTeams } from "../utils/scoringResolution.js";
@@ -320,18 +321,18 @@ router.post("/:id/delete/", requireAuth, async (req, res) => {
     );
 });
 
-router.get("/:leagueId/teams/", async (req, res) => {
-  const league = req.params["leagueId"];
-  db.collection("teams")
-    .where("league", "==", league)
-    .get()
-    .then((snapshot) => {
-      const teams: Team[] = [];
-      snapshot.forEach((data) => {
-        teams.push(data.data() as Team);
-      });
-      res.status(200).json({ teams });
-    });
+router.get("/:id/standings/", async (req, res, next) => {
+  try {
+    const { teams, reads } = await timeRequestPhase(res, "firestore-teams", () =>
+      readStandings(db, req.params.id)
+    );
+    const json = JSON.stringify({ teams });
+    res.locals.standingsFullReads = reads;
+    res.locals.teamsResponseBytes = Buffer.byteLength(json, "utf8");
+    res.type("json").send(json);
+  } catch (error) {
+    next(error);
+  }
 });
 
 router.patch(

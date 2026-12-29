@@ -7,7 +7,9 @@ import { useParams } from "react-router-dom";
 import "../../CSS/LeaguePages.css";
 import { auth, storage } from "../../firebase-config";
 import { useSingleTeam } from "../../hooks/query/useSingleTeam";
-import { useLeagueScoringData } from "../../hooks/useLeagueScoringData";
+import { useLeagueWeek } from "../../hooks/useLeagueWeek";
+import { useNflSchedule } from "../../hooks/query/useNflSchedule";
+import { useNflDefenseStats } from "../../hooks/query/useNflDefenseStats";
 import { useSuperflexData } from "../../hooks/useSuperflexData";
 import { editTeamLineup } from "../../hooks/useTeamTable";
 import EditWeek from "../shared/EditWeek";
@@ -21,14 +23,13 @@ import { Header } from "./Header";
 import { SuperflexModal } from "./SuperflexModal";
 const TeamPage = () => {
   const { id, leagueId } = useParams() as { id: string; leagueId: string };
-  const {
-    league,
-    week,
-    setWeek,
-    nflScheduleQuery,
-    defenseStatsQuery,
-    isLoading: scoringDataLoading,
-  } = useLeagueScoringData(leagueId);
+  return <TeamRoster key={id} id={id} leagueId={leagueId} />;
+};
+
+const TeamRoster = ({ id, leagueId }: { id: string; leagueId: string }) => {
+  const { league, week, setWeek, leagueLoading } = useLeagueWeek(leagueId);
+  const nflScheduleQuery = useNflSchedule();
+  const defenseStatsQuery = useNflDefenseStats(leagueId, league?.scoringSettings);
   const {
     team,
     isLoading: teamLoading,
@@ -66,20 +67,7 @@ const TeamPage = () => {
       )
     : 8;
   const loadingBenchRows = lineup.bench?.length || 6;
-  const canEditRoster = useMemo(() => {
-    if (!league) {
-      return false;
-    }
-    if (league.lastScoredWeek <= 1) {
-      return true;
-    }
-    const datePST = new Date().toLocaleDateString("en-US", {
-      timeZone: "America/Los_Angeles",
-    });
-    const day = new Date(datePST).getDay();
-    console.log(week, league.lastScoredWeek, day);
-    return week >= league.lastScoredWeek;
-  }, [league, week]);
+  const canEditRoster = !!league && week >= league.lastScoredWeek;
 
   const isOwner = !!team && user.data?.uid === team.owner;
   const lineupKey = `${id}/${week}`;
@@ -87,7 +75,7 @@ const TeamPage = () => {
   const scoringLineup = weekInfo?.substitutions?.length
     ? weekInfo.scoringLineup
     : undefined;
-  const canEditLineup = isOwner && canEditRoster;
+  const canEditLineup = isOwner && canEditRoster && !!nflScheduleQuery.data;
   const viewingScoringLineup =
     !!scoringLineup && !(canEditLineup && editingLineupKey === lineupKey);
   const displayedLineup = viewingScoringLineup ? scoringLineup : lineup;
@@ -110,6 +98,7 @@ const TeamPage = () => {
       updateTeamMutation.mutate({ team: tempTeam });
     }
     if (
+      imageUrl &&
       imageUrl !== team.logo &&
       imageUrl !== import.meta.env.VITE_DEFAULT_LOGO
     ) {
@@ -151,7 +140,7 @@ const TeamPage = () => {
   };
   const onBench = (player: FinalizedPlayer) => onChange(player, "bench");
 
-  const pageIsLoading = scoringDataLoading || teamLoading || !user.isSuccess;
+  const pageIsLoading = leagueLoading || teamLoading || !user.isSuccess;
 
   return (
     <Container className="league-page team-page" aria-busy={pageIsLoading}>
@@ -159,13 +148,15 @@ const TeamPage = () => {
       setHighestProjectedLineupMutation.isLoading ? (
         <div className="spinning-loader"></div>
       ) : null}
-      <ImageModal
-        show={showImageModal}
-        origName={(team && team!.name) || ""}
-        id={(team && team!.id) || ""}
-        handleHide={() => setShowImageModal(!showImageModal)}
-        handleInfoSubmission={handleInfoSubmission}
-      />
+      {showImageModal && team && (
+        <ImageModal
+          show
+          origName={team.name}
+          id={team.id}
+          handleHide={() => setShowImageModal(false)}
+          handleInfoSubmission={handleInfoSubmission}
+        />
+      )}
       <Toast
         show={!!errorMessage}
         onClose={() => setErrorMessage(null)}

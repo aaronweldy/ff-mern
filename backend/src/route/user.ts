@@ -9,7 +9,19 @@ const router = Router();
 env.config();
 
 // Public reads
-router.get("/:id/leagues/", async (req, res) => {
+router.get("/:id/leagues/", async (req, res, next) => {
+  if (req.query.summary === "true") {
+    try {
+      const snapshot = await db.collection("teams")
+        .where("owner", "==", req.params.id)
+        .select("id", "league", "leagueName", "leagueLogo", "logo", "name", "isCommissioner")
+        .get();
+      res.json({ teams: snapshot.docs.map((doc) => doc.data()) });
+    } catch (error) {
+      next(error);
+    }
+    return;
+  }
   const teams: Team[] = [];
   const { id } = req.params;
   db.collection("teams")

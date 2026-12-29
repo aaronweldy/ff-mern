@@ -97,7 +97,7 @@ export const TeamTable = ({
       return acc;
     }, [])
     .sort(lineupSorter);
-  const { data: playerScores } = usePlayerScores(
+  const { data: playerScores, isError: scoresFailed } = usePlayerScores(
     leagueId || "",
     parseInt(week),
     showScores
@@ -111,6 +111,9 @@ export const TeamTable = ({
   );
   return (
     <div className="team-table-wrapper">
+      {showScores && scoresFailed && name === "starters" && (
+        <p role="alert">Player scores are unavailable.</p>
+      )}
       <Table
         striped
         bordered
@@ -263,9 +266,9 @@ export const TeamTable = ({
                         className="centered-td align-middle roster-points"
                         data-label="Points"
                       >
-                        {scoresByPlayer?.[
+                        {scoresByPlayer ? scoresByPlayer[
                           player.sanitizedName
-                        ]?.scoring?.totalPoints?.toFixed(1) || "0.00"}
+                        ]?.scoring?.totalPoints?.toFixed(1) || "0.00" : "—"}
                       </td>
                     )}
                     {showScores && (
@@ -274,12 +277,12 @@ export const TeamTable = ({
                         className="centered-td align-middle roster-stats"
                         data-label="Stats"
                       >
-                        {getStatBreakdown(
+                        {scoresByPlayer ? getStatBreakdown(
                           player.position as SinglePosition,
                           scoresByPlayer?.[
                             player.sanitizedName
                           ] as StoredPlayerInformation
-                        )}
+                        ) : "—"}
                       </td>
                     )}
                     {isOwner && name === "starters" ? (

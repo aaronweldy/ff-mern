@@ -1,6 +1,6 @@
 import { ScoringSetting, TeamFantasyPositionPerformance } from "@ff-mern/ff-types";
 import { useQuery } from "react-query";
-import { apiGet } from "../../API/client";
+import { apiPublicGet } from "../../API/client";
 import { queryKeys } from "./queryKeys";
 
 export type DefenseStatsMetadata = {
@@ -20,7 +20,7 @@ type NflDefenseStatsResponse = {
 export const useNflDefenseStats = (leagueId?: string, settings?: ScoringSetting[]) => {
   return useQuery<NflDefenseStatsResponse, Error>(
     [...queryKeys.nflDefenseStats(leagueId), settings],
-    () => apiGet<NflDefenseStatsResponse>(
+    () => apiPublicGet<NflDefenseStatsResponse>(
       `/api/v1/nflData/nflDefenseStats/${leagueId ? `?leagueId=${encodeURIComponent(leagueId)}` : ""}`
     ),
     {

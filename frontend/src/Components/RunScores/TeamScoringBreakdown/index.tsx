@@ -1,4 +1,4 @@
-import React from "react";
+import type { Standing } from "../../../hooks/query/useStandings";
 import {
   convertedScoringTypes,
   PlayerScoreData,
@@ -18,9 +18,9 @@ import ScorePlacementTable from "./ScorePlacementTable";
 type TeamScoringBreakdownProps = {
   leagueScoringCategories: ScoringSetting[];
   team: Team;
-  allTeams: Team[];
+  allTeams: Standing[];
   week: number;
-  playerData: PlayerScoreData;
+  playerData?: PlayerScoreData;
   dataDisplay: "statistics" | "scoring";
 };
 
@@ -53,7 +53,7 @@ const getCategoryHeaders = (
 
 const getScoringData = (
   position: SinglePosition,
-  playerData: StoredPlayerInformation,
+  playerData: StoredPlayerInformation | undefined,
   categories: ScoringSetting[]
 ) => {
   return categories.map((stat, idx) => {
@@ -76,7 +76,7 @@ const getScoringData = (
 
 const getStatsData = (
   position: SinglePosition,
-  playerData: StoredPlayerInformation
+  playerData: StoredPlayerInformation | undefined
 ) => {
   return scoringTypes.map((category, i) => {
     const categoriesForPosition = convertedScoringTypes[position];

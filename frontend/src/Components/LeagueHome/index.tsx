@@ -1,10 +1,9 @@
-import { TeamWeekInfo } from "@ff-mern/ff-types";
 import { useAuthUser } from "@react-query-firebase/auth";
 import "firebase/auth";
 import { getDownloadURL, ref } from "firebase/storage";
 import { useEffect, useMemo, useState } from "react";
 import { Button, Col, Container, Row } from "react-bootstrap";
-import { Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 import "../../CSS/LeaguePages.css";
 import { auth, storage } from "../../firebase-config";
 import { useCreateDraft } from "../../hooks/query/useCreateDraftMutation";
@@ -12,7 +11,7 @@ import { useDeleteDraftMutation } from "../../hooks/query/useDeleteDraftMutation
 import { useDeleteLeagueMutation } from "../../hooks/query/useDeleteLeagueMutation";
 import { useDraftForLeague } from "../../hooks/query/useDraftForLeague";
 import { useLeague } from "../../hooks/query/useLeague";
-import { useTeams } from "../../hooks/query/useTeams";
+import { useStandings } from "../../hooks/query/useStandings";
 import { ConfirmationModal } from "../shared/ConfirmationModal";
 import { CommissionerOptions } from "./CommissionerOptions";
 import { CreateDraftModal, DraftFormState } from "./CreateDraftModal";
@@ -28,7 +27,7 @@ import "./style.css";
 export const LeagueHome = () => {
   const { id } = useParams() as { id: string };
   const { league, isLoading: leagueLoading } = useLeague(id);
-  const { teams: initTeams, query: teamsQuery } = useTeams(id);
+  const teamsQuery = useStandings(id);
   const deleteLeagueQuery = useDeleteLeagueMutation(id);
   const [showDelete, setDelete] = useState(false);
   const [redirect, setRedirect] = useState(false);
@@ -38,13 +37,11 @@ export const LeagueHome = () => {
   const draftQuery = useDraftForLeague(id);
   const user = useAuthUser("user", auth);
   const teams = useMemo(() => {
-    const reducer = (acc: number, info: TeamWeekInfo) =>
-      acc + info.weekScore + info.addedPoints;
-
-    return [...initTeams].sort(
-      (a, b) => b.weekInfo.reduce(reducer, 0) - a.weekInfo.reduce(reducer, 0)
+    const total = (points: number[]) => points.reduce((sum, score) => sum + score, 0);
+    return [...(teamsQuery.data?.teams ?? [])].sort(
+      (a, b) => total(b.points) - total(a.points)
     );
-  }, [initTeams]);
+  }, [teamsQuery.data]);
   const deleteDraftMutation = useDeleteDraftMutation(
     id,
     draftQuery.data?.draft?.settings.draftId || ""
@@ -100,7 +97,7 @@ export const LeagueHome = () => {
 
   const leagueTableLoading = leagueLoading || teamsQuery.isLoading;
   const loadingTeamRows = teamsQuery.isLoading
-    ? Math.max(initTeams.length, 10)
+    ? 10
     : Math.max(teams.length, 1);
 
   if (redirect && deleteLeagueQuery.isSuccess) {
@@ -117,7 +114,7 @@ export const LeagueHome = () => {
           onDelete={() => setShowDeleteDraft(true)}
         />
       )}
-      {league && (
+      {league && showDraftModal && (
         <CreateDraftModal
           show={showDraftModal}
           league={league}
@@ -170,6 +167,8 @@ export const LeagueHome = () => {
                 numWeeks={league?.numWeeks}
                 rows={loadingTeamRows}
               />
+            ) : teamsQuery.isError ? (
+              <p role="alert">Could not load the standings. Please try again.</p>
             ) : league ? (
               <CumulativeScoreTable id={id} league={league} teams={teams} />
             ) : null}
@@ -178,11 +177,11 @@ export const LeagueHome = () => {
       </Row>
       <Row className="page-actions league-actions justify-content-center my-3">
         {user.isSuccess && league && (
-          <Button variant="primary" href={`/league/${id}/runScores/`}>
+          <Link className="btn btn-primary" to={`/league/${id}/runScores/`}>
             {userIsCommissioner
               ? "Run Scores"
               : "View Weekly Scoring Breakdown"}
-          </Button>
+          </Link>
         )}
         <Button
           variant="primary"
