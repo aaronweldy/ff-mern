@@ -1,14 +1,14 @@
 import { Team } from "@ff-mern/ff-types";
 import { useQuery } from "react-query";
-import { apiGet } from "../../API/client";
+import { apiPublicGet } from "../../API/client";
 import { queryKeys } from "./queryKeys";
 
-const fetchUserTeams = (userId: string) =>
-  apiGet<{ teams: Team[] }>(`/api/v1/user/${userId}/leagues/`);
-
 type UserTeamsResponse = {
-  teams: Team[];
+  teams: Pick<Team, "id" | "league" | "leagueName" | "leagueLogo" | "logo" | "name" | "isCommissioner">[];
 };
+
+const fetchUserTeams = (userId: string) =>
+  apiPublicGet<UserTeamsResponse>(`/api/v1/user/${userId}/leagues/?summary=true`);
 
 export const useTeamsByUser = (userId?: string) => {
   return useQuery<UserTeamsResponse, Error>(

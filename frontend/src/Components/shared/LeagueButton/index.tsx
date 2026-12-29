@@ -1,5 +1,6 @@
 import React from "react";
-import { Button, Col, Row } from "react-bootstrap";
+import { Col, Row } from "react-bootstrap";
+import { Link } from "react-router-dom";
 import { FaArrowLeft } from "react-icons/fa";
 import "../../../CSS/LeaguePages.css";
 
@@ -11,13 +12,13 @@ export default function LeagueButton({ id }: LeagueButtonProps) {
   return (
     <Row>
       <Col>
-        <Button
-          href={`/league/${id}/`}
-          variant="outline-dark"
+        <Link
+          to={`/league/${id}/`}
+          className="btn btn-outline-dark"
           aria-label="Back to league"
         >
           <FaArrowLeft />
-        </Button>
+        </Link>
       </Col>
     </Row>
   );

@@ -1,6 +1,6 @@
 import { Table } from "react-bootstrap";
 import React from "react";
-import { Team } from "@ff-mern/ff-types";
+import type { Standing } from "../../../../hooks/query/useStandings";
 import styles from "./TableStyle.module.css";
 
 const backgroundIters = [
@@ -10,13 +10,13 @@ const backgroundIters = [
 ];
 
 type ScorePlacementTableProps = {
-  teams: Team[];
+  teams: Standing[];
   week: number;
 };
 
 const ScorePlacementTable = ({ teams, week }: ScorePlacementTableProps) => {
-  const teamSorter = (a: Team, b: Team) =>
-    Team.sumWeekScore(b, week) - Team.sumWeekScore(a, week);
+  const points = (team: Standing) => team.points[week] ?? 0;
+  const teamSorter = (a: Standing, b: Standing) => points(b) - points(a);
   return (
     <Table striped bordered className="weekly-standings-table">
       <thead>
@@ -32,9 +32,7 @@ const ScorePlacementTable = ({ teams, week }: ScorePlacementTableProps) => {
             <td>{i + 1}</td>
             <td>{team.name}</td>
             <td>
-              {(
-                team.weekInfo[week].weekScore + team.weekInfo[week].addedPoints
-              ).toFixed(2)}
+              {points(team).toFixed(2)}
             </td>
           </tr>
         ))}

@@ -58,6 +58,7 @@ export const logRequestTiming: RequestHandler = (req, res, next) => {
       firestoreTeamsDecodeMs: res.locals.teamsRead?.decodeMs,
       firestoreTeamsDocuments: res.locals.teamsRead?.documents,
       teamsResponseBytes: res.locals.teamsResponseBytes,
+      standingsFullReads: res.locals.standingsFullReads,
       firestoreLeagueMs: res.locals.requestPhases?.["firestore-league"],
       firestorePlayerScoresMs: res.locals.requestPhases?.["firestore-player-scores"],
       renderRequestId: renderRequestId && /^[A-Za-z0-9_-]{1,80}$/.test(renderRequestId)

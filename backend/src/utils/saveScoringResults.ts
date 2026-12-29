@@ -7,6 +7,7 @@ import {
   Team,
   getCurrentSeason,
 } from "@ff-mern/ff-types";
+import { rememberStanding } from "./standings.js";
 import { calculateCumulativeScores } from "./cumulativeScoring.js";
 import { withRosterScoreAliases } from "./scoringNames.js";
 import { resolveScoringLineup } from "./scoringResolution.js";
@@ -47,7 +48,12 @@ export const saveScoringResults = async (
     const snapshot = await transaction.get(
       db.collection("teams").where("league", "==", leagueId)
     );
-    const teams = snapshot.docs.map((doc) => doc.data() as Team);
+    // Cache only the version we actually read, before any score changes.
+    const teams = snapshot.docs.map((doc) => {
+      const team = doc.data() as Team;
+      if (doc.updateTime) rememberStanding(doc, team);
+      return team;
+    });
     const scoringData = withRosterScoreAliases(data, teams, week);
     const errors: RunScoresResponse["errors"] = [];
     const substitutionsToLog: {

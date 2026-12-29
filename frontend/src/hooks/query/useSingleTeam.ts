@@ -6,11 +6,11 @@ import {
 } from "@ff-mern/ff-types";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "react-query";
-import { apiGet, apiPost, apiPut } from "../../API/client";
+import { apiPublicGet, apiPost, apiPut } from "../../API/client";
 import { queryKeys } from "./queryKeys";
 
 const fetchSingleTeam = (teamId?: string) =>
-  apiGet<SingleTeamResponse>(`/api/v1/team/${teamId}/`);
+  apiPublicGet<SingleTeamResponse>(`/api/v1/team/${teamId}/`);
 
 export const useSingleTeam = (teamId?: string, commissionerMode = false) => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -20,6 +20,7 @@ export const useSingleTeam = (teamId?: string, commissionerMode = false) => {
     () => fetchSingleTeam(teamId),
     {
       enabled: !!teamId,
+      staleTime: 10_000,
     }
   );
   const team = data?.team;
@@ -61,6 +62,7 @@ export const useSingleTeam = (teamId?: string, commissionerMode = false) => {
         });
         queryClient.invalidateQueries(queryKeys.team(response.team.id));
         queryClient.invalidateQueries(queryKeys.allTeams());
+        queryClient.invalidateQueries(queryKeys.teams(response.team.league));
       },
       onError: (error) => {
         queryClient.invalidateQueries(queryKeys.team(teamId));
@@ -89,6 +91,7 @@ export const useSingleTeam = (teamId?: string, commissionerMode = false) => {
         });
         queryClient.invalidateQueries(queryKeys.team(response.team.id));
         queryClient.invalidateQueries(queryKeys.allTeams());
+        queryClient.invalidateQueries(queryKeys.teams(response.team.league));
       },
     }
   );

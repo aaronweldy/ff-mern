@@ -1,7 +1,7 @@
 import { auth } from "../../../firebase-config";
 import { useState } from "react";
 import { Navbar, Button, NavDropdown } from "react-bootstrap";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { useAuthUser } from "@react-query-firebase/auth";
 import { useTeamsByUser } from "../../../hooks/query/useTeamsByUser";
 import { StableImage } from "../../shared/StableImage";
@@ -30,7 +30,8 @@ export const LogOutButtons = () => {
           {teamsQuery.isSuccess &&
             teamsQuery.data?.teams.map((team) => (
               <NavDropdown.Item
-                href={`/league/${team.league}/team/${team.id}/`}
+                as={Link}
+                to={`/league/${team.league}/team/${team.id}/`}
                 key={team.id}
                 className="dropdown-box"
               >

@@ -1,4 +1,3 @@
-import { Team } from "@ff-mern/ff-types";
 import { useAuthUser } from "@react-query-firebase/auth";
 import {
   EmailAuthProvider,
@@ -109,7 +108,7 @@ const User = () => {
 
   useEffect(() => {
     if (userTeamsQuery.isSuccess) {
-      userTeamsQuery.data.teams.forEach((team: Team) => {
+      userTeamsQuery.data.teams.forEach((team) => {
         if (team.leagueLogo) {
           getDownloadURL(ref(storage, `logos/${team.leagueLogo}`)).then(
             (newUrl) => {

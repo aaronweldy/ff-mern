@@ -16,17 +16,17 @@ type ScoreBreakdownTableProps = {
   team: Team;
   week: number;
   scoringHeaders: JSX.Element[];
-  playerData: PlayerScoreData;
+  playerData?: PlayerScoreData;
   leagueScoringCategories: ScoringSetting[];
   dataDisplay: ScoringToggleType;
   getScoringData: (
     position: SinglePosition,
-    playerData: StoredPlayerInformation,
+    playerData: StoredPlayerInformation | undefined,
     categories: ScoringSetting[]
   ) => JSX.Element[];
   getStatsData: (
     position: SinglePosition,
-    playerData: StoredPlayerInformation
+    playerData: StoredPlayerInformation | undefined
   ) => JSX.Element[];
 };
 
@@ -75,7 +75,7 @@ export const ScoreBreakdownTable = ({
           const players = (team.weekInfo[week].scoringLineup ??
             team.weekInfo[week].finalizedLineup)[pos as Position];
           players.forEach((player, i) => {
-            const data = playerData[player.sanitizedName];
+            const data = playerData?.[player.sanitizedName];
             acc.push(
               <tr
                 className={
@@ -86,7 +86,7 @@ export const ScoreBreakdownTable = ({
                 <th scope="row" className="score-player">
                   {player.fullName}
                 </th>
-                <td>{data?.scoring?.totalPoints?.toFixed(2) || "0.00"}</td>
+                <td>{playerData ? data?.scoring?.totalPoints?.toFixed(2) || "0.00" : "—"}</td>
                 <td>
                   <span>{player.lineup}</span>
                 </td>
@@ -96,7 +96,9 @@ export const ScoreBreakdownTable = ({
                 <td>
                   <InlineTeamTile team={player.team} />
                 </td>
-                {dataDisplay === "scoring"
+                {!playerData ? (
+                  <td colSpan={scoringHeaders.length}>—</td>
+                ) : dataDisplay === "scoring"
                   ? getScoringData(
                       player.position,
                       data,

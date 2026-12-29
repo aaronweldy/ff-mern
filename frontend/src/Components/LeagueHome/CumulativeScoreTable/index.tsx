@@ -1,9 +1,11 @@
-import { League, Team } from "@ff-mern/ff-types";
+import type { Standing } from "../../../hooks/query/useStandings";
+import { Link } from "react-router-dom";
+import { League } from "@ff-mern/ff-types";
 import { Table } from "react-bootstrap";
 import { StableImage } from "../../shared/StableImage";
 
 type CumulativeScoreTableProps = {
-  teams: Team[];
+  teams: Standing[];
   league: League;
   id: string;
 };
@@ -56,7 +58,7 @@ export const CumulativeScoreTable = ({
                       <span className="sr-only">Rank </span>
                       {i + 1}
                     </span>
-                    <a href={`/league/${id}/team/${team.id}/`}>{team.name}</a>
+                    <Link to={`/league/${id}/team/${team.id}/`}>{team.name}</Link>
                   </div>
                   <div className="standings-owner">
                     {league && league.commissioners.includes(team.owner) ? (
@@ -72,22 +74,14 @@ export const CumulativeScoreTable = ({
               </div>
             </th>
             <td className="standings-total">
-              {team.weekInfo
-                .reduce(
-                  (acc, _, week) => acc + Team.sumWeekScore(team, week),
-                  0
-                )
-                .toFixed(2)}
+              {team.points.reduce((sum, score) => sum + score, 0).toFixed(2)}
             </td>
             {[
               ...Array(league.numWeeks)
                 .fill(0)
                 .map((_, idx) => (
                   <td key={idx}>
-                    {(
-                      (team.weekInfo[idx + 1]?.weekScore || 0) +
-                      (team.weekInfo[idx + 1]?.addedPoints || 0)
-                    ).toFixed(2)}
+                    {(team.points[idx + 1] ?? 0).toFixed(2)}
                   </td>
                 )),
             ]}

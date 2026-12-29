@@ -1,6 +1,6 @@
 import { League } from "@ff-mern/ff-types";
 import { useQuery, useQueryClient } from "react-query";
-import { apiGet } from "../../API/client";
+import { apiPublicGet } from "../../API/client";
 import { queryKeys } from "./queryKeys";
 
 type ApiResponse = {
@@ -8,7 +8,7 @@ type ApiResponse = {
 };
 
 const getLeagueData = (id: string) =>
-  apiGet<ApiResponse>(`/api/v1/league/${id}/`);
+  apiPublicGet<ApiResponse>(`/api/v1/league/${id}/`);
 
 export const useLeague = (id: string) => {
   const queryClient = useQueryClient();
@@ -18,6 +18,7 @@ export const useLeague = (id: string) => {
     {
       // Scheduled scoring runs outside the browser. Poll the small league
       // document so open scoring/lineup pages see lastScoredWeek promptly.
+      staleTime: 15_000,
       refetchInterval: 60 * 1000,
     }
   );

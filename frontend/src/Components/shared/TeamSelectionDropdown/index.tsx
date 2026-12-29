@@ -3,7 +3,7 @@ import React from "react";
 import { Form } from "react-bootstrap";
 
 type TeamSelectionDropdownProps = {
-  teams: Team[];
+  teams: Pick<Team, "id" | "name">[];
   selectedTeam?: string;
   updateTeam: (e: React.ChangeEvent<HTMLSelectElement>) => void;
 };
